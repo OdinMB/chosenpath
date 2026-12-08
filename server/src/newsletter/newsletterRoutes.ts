@@ -1,6 +1,7 @@
 import express from "express";
 import { subscribeToNewsletter } from "server/newsletter/newsletterService.js";
 import { Logger } from "shared/logger.js";
+import { notify } from "server/alerts/notify.js";
 import {
   sendError,
   sendSuccess,
@@ -36,6 +37,10 @@ router.post("/newsletter/subscribe", async (req, res) => {
     const result = await subscribeToNewsletter(email);
 
     if (result.success) {
+      if (!result.alreadySubscribed) {
+        // Never the address: the push leaves for ntfy. Fire and forget
+        void notify({ kind: "newsletter_signup", title: "Newsletter signup", message: "Someone subscribed to the newsletter." });
+      }
       const response: NewsletterSubscriptionResponse = {
         message: result.message,
       };

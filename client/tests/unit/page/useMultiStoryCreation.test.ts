@@ -4,6 +4,7 @@ import {
   multiStoryRequest,
   seatCardsPath,
   severalStoriesHeading,
+  startRequestAt,
   startSeveralLabel,
   startSequentially,
   stepStoryCount,
@@ -75,6 +76,18 @@ describe("startSequentially", () => {
 
     await expect(startSequentially(4, start)).resolves.toEqual([]);
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("startRequestAt", () => {
+  it("has the first start say how many stories the batch starts, and no later one", () => {
+    expect(startRequestAt(SETTINGS, 5, 0)).toEqual({ ...SETTINGS, severalStoriesCount: 5 });
+    expect(startRequestAt(SETTINGS, 5, 1)).toEqual(SETTINGS);
+    expect(startRequestAt(SETTINGS, 5, 4)).toEqual(SETTINGS);
+  });
+
+  it("says nothing for a batch of one, which the starts left can make", () => {
+    expect(startRequestAt(SETTINGS, 1, 0)).toEqual(SETTINGS);
   });
 });
 

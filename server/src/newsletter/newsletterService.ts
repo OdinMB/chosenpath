@@ -7,6 +7,8 @@ import { Logger } from "shared/logger.js";
 export interface SubscriptionResult {
   success: boolean;
   message: string;
+  /** The address was on the list already: no new subscriber */
+  alreadySubscribed?: boolean;
   data?: MailjetContactResponse;
 }
 
@@ -79,6 +81,7 @@ export const subscribeToNewsletter = async (
         return {
           success: true,
           message: "You're already subscribed!",
+          alreadySubscribed: true,
         };
       }
     }

@@ -11,6 +11,7 @@ import adminUserRoutes from "./users/adminUserRoutes.js";
 import adminStoryRoutes from "./stories/adminStoryRoutes.js";
 import adminFeedbackRoutes from "./feedback/adminFeedbackRoutes.js";
 import adminSystemRoutes from "./system/adminSystemRoutes.js";
+import adminNoticeRoutes from "./alerts/adminNoticeRoutes.js";
 
 import { imageRouter } from "./images/imageRoutes.js";
 import imageGenerationRoutes from "./images/imageGenerationRoutes.js";
@@ -50,6 +51,7 @@ router.use(adminUserRoutes);
 router.use(adminStoryRoutes);
 router.use(adminFeedbackRoutes);
 router.use(adminSystemRoutes);
+router.use(adminNoticeRoutes);
 
 // Catch-all 404 handler
 router.use((req, res) => {

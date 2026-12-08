@@ -142,6 +142,20 @@ describe("Start several stories at once: seat codes on this device", () => {
     );
   });
 
+  it("has only the first start say how many stories the batch starts", async () => {
+    jest.mocked(authApi.getCurrentUser).mockResolvedValue(SIGNED_IN);
+    jest
+      .mocked(storyApi.createStoryFromTemplate)
+      .mockResolvedValueOnce(started("story-1"))
+      .mockResolvedValueOnce(started("story-2"));
+
+    await hookValue(useMultiStoryCreation).startStories(SETTINGS, 2);
+
+    const sent = jest.mocked(storyApi.createStoryFromTemplate).mock.calls.map(([request]) => request);
+    expect(sent[0]?.severalStoriesCount).toBe(2);
+    expect(sent[1]).not.toHaveProperty("severalStoriesCount");
+  });
+
   it("leaves the codes an earlier start stored as they were, unmarked", async () => {
     storage.setItem("playerCodeSets", JSON.stringify([["OLD-1", "OLD-2"]]));
     jest.mocked(authApi.getCurrentUser).mockResolvedValue(SIGNED_IN);

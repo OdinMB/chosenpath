@@ -14,12 +14,14 @@ import {
   unreportedTextUsage,
   type TextUsage,
 } from "./prices.js";
+import { alertCeilingReached, alertIfNearCeiling } from "./spendAlerts.js";
 import {
   addSpend,
   bucketTotalOn,
   totalsSince,
   utcDay,
   type DailySpend,
+  type SpendKind,
 } from "./spendStore.js";
 
 /*
@@ -30,7 +32,8 @@ import {
  * bill but never ceilinged. A bucket over its ceiling refuses new stories
  * (storyRoutes.ts) and new images (StoryImageJobs.ts); stories already
  * running keep their text. Recording never throws into a model call, and a
- * store that can't be read lets requests through.
+ * store that can't be read lets requests through. Passing 80% of a ceiling and
+ * reaching it each alert the owner once a day (spendAlerts.ts).
  */
 
 const log = Logger.forService("Spend");
@@ -95,14 +98,31 @@ function bookableUsage(record: LlmCallRecord): TextUsage | undefined {
   return undefined;
 }
 
+/**
+ * Adds a call's cost to today's bucket, and warns the owner when it takes the
+ * bucket past 80% of its ceiling. The ceilings are read in here, inside the
+ * callers' try, so a recording can never reject.
+ */
+async function book(
+  bucket: SpendBucket,
+  usd: number,
+  kind: SpendKind,
+  ceilings: SpendCeilings | undefined
+): Promise<void> {
+  const day = utcDay(new Date());
+  const total = await addSpend(day, bucket, usd, kind);
+  if (bucket === "other") return;
+  alertIfNearCeiling(bucket, (ceilings ?? spendCeilings())[bucket], total - usd, total, day);
+}
+
 /** Books a text call: a finished one by its usage, one cut off after billing by an estimate. */
-export async function recordTextCall(record: LlmCallRecord): Promise<void> {
+export async function recordTextCall(record: LlmCallRecord, ceilings?: SpendCeilings): Promise<void> {
   const usage = bookableUsage(record);
   if (!usage) return;
   try {
     const bucket = record.storyId ? await storyBucket(record.storyId) : "other";
     const usd = textCallCostUsd(record.metrics?.model ?? record.model, usage);
-    await addSpend(utcDay(new Date()), bucket, usd, "text");
+    await book(bucket, usd, "text", ceilings);
   } catch (error) {
     log.error("Could not record a text call's spend", error);
   }
@@ -113,10 +133,14 @@ export const textSpendCallback = new LlmCallLogger((record) => {
   void recordTextCall(record);
 });
 
-async function bookImage(charge: SpendCharge, usd: () => number): Promise<void> {
+async function bookImage(
+  charge: SpendCharge,
+  usd: () => number,
+  ceilings: SpendCeilings | undefined
+): Promise<void> {
   try {
     const bucket = "storyId" in charge ? await storyBucket(charge.storyId) : charge.bucket;
-    await addSpend(utcDay(new Date()), bucket, usd(), "image");
+    await book(bucket, usd(), "image", ceilings);
   } catch (error) {
     log.error("Could not record an image's spend", error);
   }
@@ -126,17 +150,22 @@ async function bookImage(charge: SpendCharge, usd: () => number): Promise<void> 
 export async function recordImageCall(
   charge: SpendCharge,
   model: string,
-  usage: ImageApiUsage | undefined
+  usage: ImageApiUsage | undefined,
+  ceilings?: SpendCeilings
 ): Promise<void> {
-  await bookImage(charge, () => imageCallCostUsd(model, usage));
+  await bookImage(charge, () => imageCallCostUsd(model, usage), ceilings);
 }
 
 /** Books an image the Images API's moderation refused, at a conservative estimate. */
-export async function recordRefusedImageCall(charge: SpendCharge): Promise<void> {
-  await bookImage(charge, () => REFUSED_IMAGE_ESTIMATE_USD);
+export async function recordRefusedImageCall(charge: SpendCharge, ceilings?: SpendCeilings): Promise<void> {
+  await bookImage(charge, () => REFUSED_IMAGE_ESTIMATE_USD, ceilings);
 }
 
-/** Whether today's spend in the bucket has reached its ceiling. Unset, "other" or an unreadable store: false. */
+/**
+ * Whether today's spend in the bucket has reached its ceiling. Unset, "other"
+ * or an unreadable store: false. A refusal raises spend_ceiling_reached, once
+ * per bucket and day (spendAlerts.ts).
+ */
 export async function isOverCeiling(
   bucket: SpendBucket,
   ceilings: SpendCeilings = spendCeilings(),
@@ -146,7 +175,11 @@ export async function isOverCeiling(
   const ceiling = ceilings[bucket];
   if (ceiling === null) return false;
   try {
-    return (await bucketTotalOn(utcDay(now), bucket)) >= ceiling;
+    const day = utcDay(now);
+    const spent = await bucketTotalOn(day, bucket);
+    if (spent < ceiling) return false;
+    alertCeilingReached(bucket, ceiling, spent, day);
+    return true;
   } catch (error) {
     // A database outage blocks starts anyway; a ledger hiccup must not
     log.error("Could not read today's spend; letting the request through", error);

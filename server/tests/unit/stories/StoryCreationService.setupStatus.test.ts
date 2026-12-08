@@ -72,6 +72,10 @@ await mockModule("../../../src/game/services/StoryImageJobs.js", () => ({
   __esModule: true,
   startBackgroundImageGeneration: jest.fn(),
 }));
+await mockModule("../../../src/alerts/notify.js", () => ({
+  __esModule: true,
+  notify: jest.fn(async () => undefined),
+}));
 
 const { StoryCreationService } = await import("../../../src/stories/StoryCreationService.js");
 

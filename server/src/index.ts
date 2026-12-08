@@ -11,9 +11,13 @@ import { cleanupExpiredSessions } from "./users/userService.js";
 import { CSRF_COOKIE, verifyCsrfToken } from "./shared/csrf.js";
 import { trustProxyHops } from "./shared/clientAddress.js";
 import { spendCeilings } from "./spend/spendLedger.js";
+import { installCrashHandlers } from "./alerts/processCrash.js";
 import cookieParser from "cookie-parser";
 import crypto from "crypto";
 dotenv.config();
+
+// An uncaught exception or unhandled rejection raises the owner's crash alert, then exits (alerts/processCrash.ts)
+installCrashHandlers();
 
 // Extend Express Request type to include csrfToken
 declare module 'express-serve-static-core' {

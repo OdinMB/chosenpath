@@ -6,6 +6,14 @@ import {
   ConnectionReport,
   SpendTotals,
   UnreadableAddressCounts,
+  type AlertKindPushSetting,
+  type AlertPushStatus,
+  type MarkedSeen,
+  type OwnerAlert,
+  type OwnerAlertList,
+  type TestPushResult,
+  type UnseenAlertCount,
+  type UpdateAlertPushSettingRequest,
 } from "core/types/api.js";
 import { apiClient } from "shared/apiClient";
 import { Logger } from "shared/logger";
@@ -113,5 +121,50 @@ export const adminSystemApi = {
 
   getSpend: async (): Promise<SpendTotals> => {
     return apiClient.get<SpendTotals>("/admin/system/spend");
+  },
+};
+
+// Admin "Notices" page: the owner's alerts and their push settings
+export const adminNoticesApi = {
+  /** The newest notices first, all or only the unseen ones */
+  getNotices: async (unseenOnly: boolean): Promise<OwnerAlertList> => {
+    return apiClient.get<OwnerAlertList>(
+      unseenOnly ? "/admin/notices?show=unseen" : "/admin/notices"
+    );
+  },
+
+  /** The header badge's count */
+  getUnseenCount: async (): Promise<UnseenAlertCount> => {
+    return apiClient.get<UnseenAlertCount>("/admin/notices/count");
+  },
+
+  markSeen: async (alertId: string): Promise<OwnerAlert> => {
+    return apiClient.post<OwnerAlert>(
+      `/admin/notices/${encodeURIComponent(alertId)}/seen`,
+      {}
+    );
+  },
+
+  markAllSeen: async (): Promise<MarkedSeen> => {
+    return apiClient.post<MarkedSeen>("/admin/notices/seen", {});
+  },
+
+  getPushStatus: async (): Promise<AlertPushStatus> => {
+    return apiClient.get<AlertPushStatus>("/admin/notices/push");
+  },
+
+  /** Saves one kind's push setting in place of its default */
+  updatePushSetting: async (
+    kind: string,
+    setting: UpdateAlertPushSettingRequest
+  ): Promise<AlertKindPushSetting> => {
+    return apiClient.put<AlertKindPushSetting>(
+      `/admin/notices/push/kinds/${encodeURIComponent(kind)}`,
+      setting
+    );
+  },
+
+  sendTestPush: async (): Promise<TestPushResult> => {
+    return apiClient.post<TestPushResult>("/admin/notices/push/test", {});
   },
 };

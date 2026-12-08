@@ -122,18 +122,33 @@ export function multiStoryRequest(
 }
 
 /**
+ * What the start at `index` sends: the first one also says how many stories
+ * the batch starts (when that is 2 or more), from which the server tells the
+ * site's owner how many and from which World, never who.
+ */
+export function startRequestAt(
+  request: CreateStoryFromTemplateRequest,
+  count: number,
+  index: number
+): CreateStoryFromTemplateRequest {
+  return index === 0 && count >= STORY_COUNT_MIN
+    ? { ...request, severalStoriesCount: count }
+    : request;
+}
+
+/**
  * Runs `start` up to `count` times, each after the previous one finished, and
  * stops at the first rejection (a limit, the spend ceiling, an error, each of
  * which the API client has announced). Returns what was started so far.
  */
 export async function startSequentially<T>(
   count: number,
-  start: () => Promise<T>
+  start: (index: number) => Promise<T>
 ): Promise<T[]> {
   const started: T[] = [];
   for (let index = 0; index < count; index++) {
     try {
-      started.push(await start());
+      started.push(await start(index));
     } catch (error) {
       Logger.App.warn(`Story start ${index + 1} of ${count} failed`, error);
       break;
@@ -177,8 +192,8 @@ export function useMultiStoryCreation() {
       return signedIn === false ? "signed-out" : "not-started";
     }
 
-    const started = await startSequentially<CreateStoryInfo>(count, async () => {
-      const info = await storyApi.createStoryFromTemplate(request);
+    const started = await startSequentially<CreateStoryInfo>(count, async (index) => {
+      const info = await storyApi.createStoryFromTemplate(startRequestAt(request, count, index));
       const codes = Object.values(info.codes);
       if (codes.length > 0) addCodeSetStartedForOthers(codes);
       return info;

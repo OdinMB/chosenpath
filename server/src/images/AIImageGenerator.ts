@@ -41,10 +41,32 @@ import {
   recordRefusedImageCall,
   type SpendCharge,
 } from "server/spend/spendLedger.js";
+import { notify } from "server/alerts/notify.js";
+import { failureReason } from "server/alerts/failureReason.js";
 dotenv.config();
 
 /** Template-editor images belong to no story; their cost is booked to "other". */
 const TEMPLATE_EDITOR_CHARGE: SpendCharge = { bucket: "other" };
+
+/**
+ * Tells the owner an image request failed after the API client's retries
+ * (.context/owner-alerts.md): one row under one key, its count rising. A
+ * content refusal is the API's answer, not a failure, and raises nothing; it
+ * is told apart by the error alone, never the prompt, so a prompt naming a
+ * brand can't hide an outage. Only the short reason goes in.
+ */
+function alertImageFailure(error: unknown): void {
+  const { errorCode } = analyzeImageGenerationError(error);
+  if (errorCode === "CONTENT_POLICY" || errorCode === "COPYRIGHT") return;
+  void notify({
+    kind: "image_generation_failed",
+    title: "Images failing",
+    message:
+      `An image request failed after the image API's retries (${failureReason(error)}). ` +
+      "Stories go on without the picture; the template editor shows the error.",
+    repeatKey: "image-generation-failed",
+  });
+}
 
 /**
  * Enhanced error class for image generation that includes structured error information
@@ -212,6 +234,7 @@ export class AIImageGenerator {
       Logger.Story.error("Error generating image:", error);
       // A refusal is the API's answer, which may be billed; never throws
       if (isImageApiRefusal(error)) void recordRefusedImageCall(charge);
+      alertImageFailure(error);
 
       // Analyze the error and provide structured information
       const errorInfo = analyzeImageGenerationError(error, prompt);

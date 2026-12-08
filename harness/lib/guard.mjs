@@ -34,11 +34,11 @@ export const DEVELOPMENT_CORS_ORIGINS = ["localhost:5173"];
 /**
  * Every variable the server's configuration code and its clients read, beyond
  * the text-model names (the preload adds those from TEXT_MODEL_GROUPS). Each
- * must be unset or hold its fixture value. The repository has no env.example,
- * so this list is read from the code: server/src (config.ts, dbSettings.ts,
- * userService.ts, clientAddress.ts, spendLedger.ts, newsletterService.ts,
- * devSeedGuard.ts) and the libraries it configures (openai, LangChain and
- * LangSmith, pg, dotenv).
+ * must be unset or hold its fixture value. server/env.example lists only the
+ * push settings so far, so this list is read from the code: server/src
+ * (config.ts, dbSettings.ts, userService.ts, clientAddress.ts, spendLedger.ts,
+ * newsletterService.ts, devSeedGuard.ts, alerts/ntfy.ts) and the libraries it
+ * configures (openai, LangChain and LangSmith, pg, dotenv).
  */
 export const SERVER_CONFIG_NAMES = [
   "NODE_ENV",
@@ -56,6 +56,10 @@ export const SERVER_CONFIG_NAMES = [
   "IMAGE_GENERATION_TEMPLATE_MODEL",
   "MAILJET_API_KEY",
   "MAILJET_SECRET_KEY",
+  // Owner-alert push: no fixture value, so a run never pushes
+  "NTFY_TOPIC",
+  "NTFY_TOKEN",
+  "NTFY_URL",
   "OPENAI_API_KEY",
   "OPENAI_BASE_URL",
   "OPENAI_ORG_ID",

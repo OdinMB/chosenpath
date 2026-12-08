@@ -35,6 +35,8 @@ jest.unstable_mockModule("../../../src/stories/StoryCreationService.js", () => (
 jest.unstable_mockModule("../../../src/stories/StoryDbService.js", () => ({
   storyDbService: { getStoryPlayerByCode },
 }));
+const notify = jest.fn<(input: { kind: string; title: string; message: string }) => Promise<void>>();
+jest.unstable_mockModule("../../../src/alerts/notify.js", () => ({ notify }));
 
 const { default: router } = await import("../../../src/stories/storyRoutes.js");
 const { accountKey, addressKey, checkRateLimit } = await import("../../../src/shared/rateLimiter.js");
@@ -152,6 +154,7 @@ afterEach(() => {
   createStoryFromTemplate.mockReset();
   getStoryPlayerByCode.mockReset();
   findTemplateEntryById.mockReset();
+  notify.mockReset();
 });
 
 describe("story starts over the spend ceiling", () => {
@@ -402,6 +405,77 @@ describe("a World start's reflection questions", () => {
     expect(checkRateLimit(accountKey(request.accountId), "initialize_story_text").requestsRemaining).toBe(
       RATE_LIMITS.initialize_story_text.maxRequests
     );
+  });
+});
+
+/*
+ * The first start of "Start several stories at once" sends how many it
+ * starts; once that story is created, the owner hears how many and from which
+ * World: a published World by its title, any other by its status only, since
+ * its title is a person's own text. Never who started them.
+ */
+describe("the several-stories alert", () => {
+  const handler = () => handlerOf("post", "/stories/template");
+  const settled = async () => {
+    for (let i = 0; i < 5; i++) await later(undefined);
+  };
+
+  function signedIn(body: Record<string, unknown>): Partial<Request> & { accountId: string; address: string } {
+    const request = fromNewAddress(worldStart({ generateImages: false, ...body }));
+    const accountId = `batch-${addressCounter}`;
+    return { ...request, accountId, user: { id: accountId } as Request["user"] };
+  }
+
+  it("tells the owner how many stories start and the published World's title, once the first is created", async () => {
+    const request = signedIn({ severalStoriesCount: 6 });
+
+    await call(handler(), request);
+    await settled();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert.kind).toBe("several_stories_started");
+    expect(alert.title).toContain("6 stories");
+    expect(alert.message).toContain('"A World"');
+    for (const personal of [request.accountId, request.address]) {
+      expect(JSON.stringify(alert)).not.toContain(personal);
+    }
+  });
+
+  it("names a World that isn't published by its status only, never its title", async () => {
+    findTemplateEntryById.mockResolvedValue({
+      ...worldEntry(PUBLISHED_WORLD, PublicationStatus.Private),
+      title: "Mrs Brandvik's class 4b",
+    });
+
+    await call(handler(), signedIn({ severalStoriesCount: 3 }));
+    await settled();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(notify.mock.calls[0]![0])).not.toContain("Brandvik");
+    expect(notify.mock.calls[0]![0].message).toContain("an unpublished World");
+  });
+
+  it.each([
+    ["a start without the count", { body: {}, created: true }],
+    ["a count below 2", { body: { severalStoriesCount: 1 }, created: true }],
+    ["a count above 12", { body: { severalStoriesCount: 13 }, created: true }],
+    ["a count that is no whole number", { body: { severalStoriesCount: "6" }, created: true }],
+    ["a start the creation refused", { body: { severalStoriesCount: 6 }, created: false }],
+  ])("raises nothing for %s", async (_case, { body, created }) => {
+    createStoryFromTemplate.mockResolvedValue(created);
+
+    await call(handler(), signedIn(body));
+    await settled();
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("raises nothing for a start that isn't signed in", async () => {
+    await call(handler(), fromNewAddress(worldStart({ generateImages: false, severalStoriesCount: 6 })));
+    await settled();
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 
