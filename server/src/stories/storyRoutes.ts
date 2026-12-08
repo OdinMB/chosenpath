@@ -38,6 +38,7 @@ import { DEFAULT_SELECTED_DIFFICULTY_MODIFIER, RATE_LIMITS } from "core/config.j
 import { verifyUser } from "../users/authMiddleware.js";
 import { v4 as uuidv4 } from "uuid";
 import { storyDbService } from "./StoryDbService.js";
+import { alertSeveralStoriesStarted, severalStoriesCountFrom } from "./severalStoriesAlert.js";
 
 const router = Router();
 
@@ -206,6 +207,12 @@ router.post(
       // A refused start (no such World, a player count it doesn't take, a
       // failed write) created nothing, so it doesn't count
       if (!created) admitted.refund();
+
+      // The first of several stories started at once tells the owner (severalStoriesAlert.ts)
+      const severalStories = severalStoriesCountFrom(body?.severalStoriesCount);
+      if (created && severalStories !== null && req.user) {
+        void alertSeveralStoriesStarted(templateId, severalStories);
+      }
     } catch (error) {
       admitted?.refund();
       Logger.Route.error("Failed to create story from template", error);

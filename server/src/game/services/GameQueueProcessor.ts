@@ -21,7 +21,8 @@ import { storyDbService } from "server/stories/StoryDbService.js";
 import { imagesAllowedFor } from "server/spend/spendLedger.js";
 import { CharacterIdentity } from "core/types/index.js";
 import { noteBroadcast, notePregenerationFinished } from "./turnTimings.js";
-import { TURN_RESENDS } from "./retryOnce.js";
+import { errorClass, TURN_RESENDS } from "./retryOnce.js";
+import { notify } from "server/alerts/notify.js";
 import {
   applyImageOutcome,
   collectLatestBeatImageRequests,
@@ -97,11 +98,36 @@ class TurnDeliveryError extends Error {
   }
 }
 
+/**
+ * Tells the owner a turn failed for good (.context/owner-alerts.md): one row
+ * under one key, its count rising with each failure. Only the error's class
+ * goes in: its text can quote the story or a model's reply.
+ */
+function alertTurnFailed(error: unknown): void {
+  const what =
+    error instanceof TurnDeliveryError
+      ? `storing or sending it failed (${errorClass(error.cause)})`
+      : `writing it failed (${errorClass(error)})`;
+  void notify({
+    kind: "story_turn_failed",
+    title: "Story turns failing",
+    message: `A story's turn failed even after it was sent again: ${what}. Its players see "Try again".`,
+    link: "/admin/stories",
+    repeatKey: "story-turn-failed",
+  });
+}
+
 export class GameQueueProcessor extends BaseQueueProcessor<GameOperation> {
   private imageJobDeps: StoryImageJobDeps;
 
   protected resendsFor = (operation: GameOperation, error: unknown) =>
     operation.type === "moveStoryForward" && !(error instanceof TurnDeliveryError) ? TURN_RESENDS : 0;
+
+  /** A turn reported as failed (after its resend) alerts the owner too. */
+  protected handleOperationError(operation: GameOperation, error: unknown): void {
+    super.handleOperationError(operation, error);
+    if (operation.type === "moveStoryForward") alertTurnFailed(error);
+  }
 
   constructor() {
     super();

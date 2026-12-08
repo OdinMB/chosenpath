@@ -14,6 +14,8 @@ import { TemplateCarouselManager } from "../resources/templates/TemplateCarousel
 import { FeedbackOverview } from "../resources/feedback/FeedbackOverview.js";
 import { feedbackLoader } from "../resources/feedback/loaders/feedbackLoader.js";
 import { AdminSystemPage } from "./system/AdminSystemPage.js";
+import { NoticesPage } from "./notices/NoticesPage.js";
+import { NoticePushPage } from "./notices/NoticePushPage.js";
 
 // Define routes for the admin section
 export const adminRoutes: RouteObject[] = [
@@ -70,6 +72,14 @@ export const adminRoutes: RouteObject[] = [
       {
         path: "system",
         element: <AdminSystemPage />,
+      },
+      {
+        path: "notices",
+        element: <NoticesPage />,
+      },
+      {
+        path: "notices/push",
+        element: <NoticePushPage />,
       },
     ],
   },

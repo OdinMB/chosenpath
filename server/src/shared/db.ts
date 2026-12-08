@@ -205,6 +205,47 @@ export async function initializeDatabase() {
       )
     `);
 
+    // Owner alerts (server/src/alerts/, .context/owner-alerts.md): the admin
+    // Notices page's rows, with no person's data; times on the database clock
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS owner_alerts (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        severity TEXT NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
+        title TEXT NOT NULL,
+        message TEXT NOT NULL,
+        link TEXT,
+        repeat_key TEXT UNIQUE,
+        count INTEGER NOT NULL DEFAULT 1,
+        first_occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        last_occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        seen_at TIMESTAMPTZ,
+        pushed_at TIMESTAMPTZ
+      )
+    `);
+
+    // The owner's per-kind push overrides; a kind without a row pushes by its default
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS alert_push_settings (
+        kind TEXT PRIMARY KEY,
+        enabled BOOLEAN NOT NULL,
+        priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 5),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+
+    // Pushes per UTC day against the daily cap, by kind, and the day's last failure
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS alert_push_days (
+        day DATE PRIMARY KEY,
+        sent INTEGER NOT NULL DEFAULT 0,
+        kind_sent JSONB NOT NULL DEFAULT '{}'::jsonb,
+        pause_sent BOOLEAN NOT NULL DEFAULT FALSE,
+        last_failure_at TIMESTAMPTZ,
+        last_failure TEXT
+      )
+    `);
+
     // Create indexes for better performance
     await pool.query(
       `CREATE INDEX IF NOT EXISTS idx_users_email ON users (email)`
@@ -247,6 +288,9 @@ export async function initializeDatabase() {
     );
     await pool.query(
       `CREATE INDEX IF NOT EXISTS idx_templates_carousel_order ON templates (carousel_order)`
+    );
+    await pool.query(
+      `CREATE INDEX IF NOT EXISTS idx_owner_alerts_last_occurred_at ON owner_alerts (last_occurred_at)`
     );
 
     Logger.DB.log("PostgreSQL database initialized successfully");

@@ -9,7 +9,7 @@ export { Modal } from "./Modal";
 export { Notification } from "./Notification";
 export { PrimaryButton } from "./PrimaryButton";
 export { Select } from "./Select";
-export { Tabs } from "./Tabs";
+export { Tabs, type TabBadge } from "./Tabs";
 export { TextArea } from "./TextArea";
 export { Tooltip } from "./Tooltip";
 export { useTabs } from "./useTabs";

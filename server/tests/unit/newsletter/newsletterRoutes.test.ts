@@ -4,7 +4,8 @@ import type { Request, Response } from "express";
 const INTERNAL_DETAIL = "connect ECONNREFUSED 10.0.0.7:443 (mailjet key mj-secret-123)";
 
 const subscribeToNewsletter =
-  jest.fn<(email: string) => Promise<{ success: boolean; message: string }>>();
+  jest.fn<(email: string) => Promise<{ success: boolean; message: string; alreadySubscribed?: boolean }>>();
+const notify = jest.fn<(input: { kind: string; title: string; message: string }) => Promise<void>>();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockModule = (jest as any).unstable_mockModule;
@@ -12,6 +13,7 @@ await mockModule("../../../src/newsletter/newsletterService.js", () => ({
   __esModule: true,
   subscribeToNewsletter,
 }));
+await mockModule("../../../src/alerts/notify.js", () => ({ __esModule: true, notify }));
 
 const { default: router } = await import("../../../src/newsletter/newsletterRoutes.js");
 
@@ -53,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
   jest.restoreAllMocks();
   subscribeToNewsletter.mockReset();
+  notify.mockReset();
 });
 
 describe("POST /newsletter/subscribe", () => {
@@ -77,5 +80,33 @@ describe("POST /newsletter/subscribe", () => {
 
     expect(sent.statusCode).toBe(400);
     expect(sent.body.errorMessage).toBe("Failed to subscribe to newsletter");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner of a new subscriber, never the address, without waiting for the alert", async () => {
+    subscribeToNewsletter.mockResolvedValue({ success: true, message: "Subscription successful" });
+    notify.mockImplementation(() => new Promise(() => undefined));
+
+    const sent = await subscribe("reader@example.com");
+
+    expect(sent.statusCode).toBe(200);
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert).toMatchObject({ kind: "newsletter_signup", title: "Newsletter signup" });
+    expect(JSON.stringify(alert)).not.toContain("reader");
+    expect(JSON.stringify(alert)).not.toContain("example.com");
+  });
+
+  it("raises nothing for an address already subscribed", async () => {
+    subscribeToNewsletter.mockResolvedValue({
+      success: true,
+      message: "You're already subscribed!",
+      alreadySubscribed: true,
+    });
+
+    const sent = await subscribe("reader@example.com");
+
+    expect(sent.statusCode).toBe(200);
+    expect(notify).not.toHaveBeenCalled();
   });
 });

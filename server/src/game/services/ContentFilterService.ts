@@ -12,6 +12,8 @@ import { settingsFor, type TextModelSettings } from "shared/llm/textModelSetting
 import { llmCallLogger } from "shared/llm/usageRecorder.js";
 import { textSpendCallback } from "server/spend/spendLedger.js";
 import { PROHIBITED_CONTENT_RULES } from "shared/contentSafetyRules.js";
+import { notify } from "server/alerts/notify.js";
+import { failureReason } from "server/alerts/failureReason.js";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -52,6 +54,22 @@ export class ContentFilterUnavailableError extends Error {
     this.name = "ContentFilterUnavailableError";
     this.lastError = lastError;
   }
+}
+
+/**
+ * Tells the owner the filter is refusing everything (.context/owner-alerts.md):
+ * one row under one key, its count rising with each refusal. Only the failure's
+ * short reason goes in, never the screened text or the error's words.
+ */
+function alertFilterUnavailable(lastError: unknown): void {
+  void notify({
+    kind: "content_filter_unavailable",
+    title: "Content filter unavailable",
+    message:
+      `The content filter got no verdict after ${CONTENT_FILTER_ATTEMPTS} attempts (last: ${failureReason(lastError)}), ` +
+      "so it refuses every new story, AI Draft and editor image request until it answers again.",
+    repeatKey: "content-filter-unavailable",
+  });
 }
 
 function numberedRules(): string {
@@ -129,9 +147,15 @@ export function contentFilterClassifier(
 
 export class ContentFilterService {
   private classify: ContentClassifier;
+  private alertsOwner: boolean;
 
-  /** Uses the configured OpenAI model unless a classifier is passed in (tests, the eval). */
-  constructor(classify?: ContentClassifier) {
+  /**
+   * Uses the configured OpenAI model unless a classifier is passed in (tests,
+   * the eval). Only the production filter alerts the owner when it fails
+   * closed, unless `alertOwner` says otherwise: an eval's failures are its own.
+   */
+  constructor(classify?: ContentClassifier, { alertOwner = !classify }: { alertOwner?: boolean } = {}) {
+    this.alertsOwner = alertOwner;
     if (classify) {
       this.classify = classify;
       return;
@@ -192,6 +216,7 @@ export class ContentFilterService {
       }
     }
     // Fail closed: without a verdict, nothing is let through
+    if (this.alertsOwner) alertFilterUnavailable(lastError);
     throw new ContentFilterUnavailableError(lastError);
   }
 }

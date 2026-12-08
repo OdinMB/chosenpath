@@ -63,6 +63,23 @@ The static site's build variables `VITE_WS_SERVER_URL` and `VITE_API_URL` (`clie
 
 `SPEND_CEILING_ANONYMOUS_USD_PER_DAY` and `SPEND_CEILING_ACCOUNT_USD_PER_DAY` cap the AI spend per UTC day, in US$, of stories started without and with an account (`server/src/spend/spendLedger.ts`). Unset, the totals are only recorded; 0 refuses every new story of that kind; anything but a number of 0 or more refuses startup. The startup log line `daily spend ceilings (US$, null records only) {…}` shows what the server read. Once a bucket reaches its ceiling, new stories of that kind get a 503 and running ones get no new images; their text goes on. Calls tied to no story (the template editor, the content filter) are booked to `other`, which takes no ceiling. Today's and this month's totals and the ceilings are on `/admin/system`; the costs come from the price table in `server/src/spend/prices.ts`. A text call the API billed but that failed before reporting usage (cut off at its output cap, or stopped by the content filter) is booked at an estimate: its whole output cap plus the prompt at 3 characters a token. An image the Images API's moderation refused is booked at US$0.25, the costliest image; whether OpenAI bills those is not verified. Compare the totals with the OpenAI bill.
 
+### Owner alerts (ntfy)
+
+The server pushes owner alerts to the owner's phone through ntfy (`.context/owner-alerts.md`). Three variables, set in the Render dashboard (there is no `render.yaml`; saving one redeploys), listed in `server/env.example`:
+
+- `NTFY_TOPIC`: the topic the phone subscribes to. Unset, nothing pushes and the alerts are only recorded for `/admin/notices`. A secret: the project prefix plus about 20 random letters and digits.
+- `NTFY_TOKEN`: an ntfy access token, sent as a Bearer header. Optional on the free tier; needed for a reserved topic. A secret.
+- `NTFY_URL`: the ntfy server, `https://ntfy.sh` when unset.
+
+None of them is stored in the database, answered by an API or logged. The owner's setup, once:
+
+1. Choose ntfy's free account (the default) or Supporter. Create the topic name as above; on Supporter, reserve it.
+2. In ntfy.sh/app, open Account, then Access tokens, and create a token.
+3. On the phone: install the ntfy app, log in to `https://ntfy.sh` under Settings, then Manage users, and subscribe to the topic. On Android, allow unrestricted battery use or turn on instant delivery for the subscription.
+4. On the desktop (optional): open ntfy.sh/app in Chrome or Edge, log in, subscribe, allow notifications and install it as an app.
+5. Set `NTFY_TOPIC` and `NTFY_TOKEN` on the API service.
+6. After the deploy, open `/admin/notices/push`, press "Send a test push", then choose which kinds push and how loudly.
+
 ### Dependency overrides
 
 The root `package.json` overrides `langsmith` to `^0.6.0`. LangChain 0.3 (`@langchain/core`) still asks for langsmith `^0.3`, and langsmith below 0.6.0 has a high-severity advisory. The server's `ChatOpenAI` + `withStructuredOutput` calls were checked against 0.6.3, with tracing on and off. Drop the override when LangChain moves to 1.x, which accepts langsmith 0.5 and later on its own. The client declares `uuid` itself: it used to get the package and its types from langsmith 0.3 by hoisting.

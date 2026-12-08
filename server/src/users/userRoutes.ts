@@ -27,6 +27,7 @@ import {
 import { storyDbService } from "server/stories/StoryDbService.js";
 import { claimRateLimitForRequest } from "shared/rateLimiter.js";
 import { API_CONFIG } from "server/config.js";
+import { notify } from "server/alerts/notify.js";
 
 const router = express.Router();
 
@@ -110,6 +111,8 @@ router.post("/auth/register", async (req, res) => {
 
   try {
     const user = await createUser(email, username, password);
+    // Nothing about who: the push leaves for ntfy. Fire and forget
+    void notify({ kind: "account_created", title: "New account", message: "Someone created an account.", link: "/admin/users" });
     return sendSuccess(res, { user }, requestId);
   } catch (error) {
     // Only a created account counts: a rejected sign-up created nothing

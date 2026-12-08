@@ -3,17 +3,20 @@ import type { SpendBucket } from "core/types/api.js";
 import type { DailySpend, SpendKind } from "../../../src/spend/spendStore.js";
 import type { StoryOrigin } from "../../../src/stories/storyOrigins.js";
 import type { LlmCallRecord } from "../../../src/shared/llm/usageRecorder.js";
+import type { AlertInput, RecordOptions } from "../../../src/alerts/notify.js";
 import {
   REFUSED_IMAGE_ESTIMATE_USD,
   textCallCostUsd,
 } from "../../../src/spend/prices.js";
 
 const addSpend =
-  jest.fn<(day: string, bucket: SpendBucket, usd: number, kind: SpendKind) => Promise<void>>();
+  jest.fn<(day: string, bucket: SpendBucket, usd: number, kind: SpendKind) => Promise<number>>();
 const bucketTotalOn = jest.fn<(day: string, bucket: SpendBucket) => Promise<number>>();
 const totalsSince = jest.fn<(firstDay: string) => Promise<DailySpend[]>>();
 const getStoryOrigin = jest.fn<(storyId: string) => Promise<StoryOrigin>>();
+const notify = jest.fn<(input: AlertInput, options?: RecordOptions) => Promise<void>>();
 
+jest.unstable_mockModule("../../../src/alerts/notify.js", () => ({ notify }));
 jest.unstable_mockModule("../../../src/spend/spendStore.js", () => ({
   addSpend,
   bucketTotalOn,
@@ -33,6 +36,7 @@ const {
   resolveSpendCeilings,
   spendTotals,
 } = await import("../../../src/spend/spendLedger.js");
+const { resetSpendAlerts, SPEND_NEAR_SHARE } = await import("../../../src/spend/spendAlerts.js");
 
 const METRICS = {
   model: "gpt-6-luna-2026-09-01",
@@ -55,8 +59,10 @@ beforeEach(() => {
   jest.spyOn(console, "log").mockImplementation(() => undefined);
   jest.spyOn(console, "warn").mockImplementation(() => undefined);
   jest.spyOn(console, "error").mockImplementation(() => undefined);
-  addSpend.mockResolvedValue(undefined);
+  addSpend.mockResolvedValue(0.01);
   getStoryOrigin.mockResolvedValue("anonymous");
+  notify.mockResolvedValue(undefined);
+  resetSpendAlerts();
 });
 
 afterEach(() => {
@@ -65,7 +71,10 @@ afterEach(() => {
   bucketTotalOn.mockReset();
   totalsSince.mockReset();
   getStoryOrigin.mockReset();
+  notify.mockReset();
 });
+
+const alertsOf = (kind: string) => notify.mock.calls.filter(([input]) => input.kind === kind);
 
 describe("recordTextCall", () => {
   it("books a story's call to its story's bucket", async () => {
@@ -199,6 +208,61 @@ describe("isOverCeiling", () => {
     bucketTotalOn.mockRejectedValueOnce(new Error("connection refused"));
 
     expect(await isOverCeiling("anonymous", CEILINGS, NOW)).toBe(false);
+  });
+});
+
+describe("the spend alerts", () => {
+  const NEAR = CEILINGS.anonymous * SPEND_NEAR_SHARE;
+
+  it("raise spend_ceiling_near once, insert-only per bucket and day, when a booking crosses 80% of the ceiling", async () => {
+    addSpend.mockResolvedValueOnce(NEAR + REFUSED_IMAGE_ESTIMATE_USD / 2);
+    addSpend.mockResolvedValueOnce(NEAR + REFUSED_IMAGE_ESTIMATE_USD * 1.5);
+
+    await recordRefusedImageCall({ storyId: "story-2" }, CEILINGS);
+    await recordRefusedImageCall({ storyId: "story-2" }, CEILINGS);
+
+    expect(alertsOf("spend_ceiling_near")).toHaveLength(1);
+    const [input, options] = alertsOf("spend_ceiling_near")[0]!;
+    expect(input.repeatKey).toMatch(/^spend-ceiling-near:anonymous:\d{4}-\d{2}-\d{2}$/);
+    expect(input.message).toContain("US$5.00");
+    expect(options).toEqual({ reopen: false });
+  });
+
+  it("raise nothing for a booking below 80%, for other, or without a ceiling", async () => {
+    addSpend.mockResolvedValueOnce(NEAR - 0.01);
+    await recordRefusedImageCall({ storyId: "story-2" }, CEILINGS);
+
+    addSpend.mockResolvedValueOnce(100);
+    await recordRefusedImageCall({ bucket: "other" }, CEILINGS);
+
+    addSpend.mockResolvedValueOnce(NEAR + 0.01);
+    await recordRefusedImageCall({ storyId: "story-2" }, { anonymous: null, account: null });
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("raise spend_ceiling_reached once per bucket and day while the ceiling turns requests away", async () => {
+    bucketTotalOn.mockResolvedValue(5.2);
+
+    await isOverCeiling("anonymous", CEILINGS, NOW);
+    await isOverCeiling("anonymous", CEILINGS, NOW);
+    await isOverCeiling("anonymous", CEILINGS, new Date("2026-10-27T01:00:00Z"));
+
+    const reached = alertsOf("spend_ceiling_reached");
+    expect(reached.map(([input]) => input.repeatKey)).toEqual([
+      "spend-ceiling-reached:anonymous:2026-10-26",
+      "spend-ceiling-reached:anonymous:2026-10-27",
+    ]);
+    expect(reached[0]![1]).toEqual({ reopen: false });
+    expect(reached[0]![0].message).toContain("SPEND_CEILING_ANONYMOUS_USD_PER_DAY");
+  });
+
+  it("raise nothing while the bucket is under its ceiling", async () => {
+    bucketTotalOn.mockResolvedValue(4.99);
+
+    await isOverCeiling("anonymous", CEILINGS, NOW);
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 

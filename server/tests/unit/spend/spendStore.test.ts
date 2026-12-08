@@ -24,15 +24,19 @@ describe("utcDay", () => {
 });
 
 describe("addSpend", () => {
-  it("adds a text call's cost to the day's bucket in one upsert", async () => {
-    await addSpend("2026-10-26", "account", 0.0123, "text");
+  it("adds a text call's cost to the day's bucket in one upsert, and answers the bucket's new total", async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ usd: "4.012300" }] });
+
+    const total = await addSpend("2026-10-26", "account", 0.0123, "text");
 
     const [sql, params] = mockQuery.mock.calls[0]!;
     expect(sql).toMatch(/INSERT INTO spend_daily/);
     expect(sql).toMatch(/ON CONFLICT \(day, bucket\) DO UPDATE/);
     expect(sql).toMatch(/usd = spend_daily\.usd \+ EXCLUDED\.usd/);
+    expect(sql).toMatch(/RETURNING usd/);
     expect(params?.slice(0, 5)).toEqual(["2026-10-26", "account", 0.0123, 1, 0]);
     expect(mockQuery).toHaveBeenCalledTimes(1);
+    expect(total).toBe(4.0123);
   });
 
   it("counts an image call as an image call", async () => {

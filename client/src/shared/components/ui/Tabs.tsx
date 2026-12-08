@@ -1,12 +1,38 @@
 import { useState } from "react";
 type TabCategory = "primary" | "secondary" | "tertiary";
 
+/** A count beside a tab's label, such as unseen notices; `label` is what a screen reader says for it. */
+export type TabBadge = {
+  text: string;
+  label: string;
+  tone?: "urgent" | "normal";
+};
+
 type TabItem<T extends string> = {
   id: T;
   label: string;
   // Optional visual category to colorize tabs differently
   category?: TabCategory;
+  badge?: TabBadge;
 };
+
+function TabBadgeMark({ badge }: { badge: TabBadge }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={`ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-xs font-semibold leading-5 ${
+          badge.tone === "urgent"
+            ? "bg-red-700 text-white"
+            : "bg-primary-100 text-primary-800"
+        }`}
+      >
+        {badge.text}
+      </span>
+      <span className="sr-only">{`, ${badge.label}`}</span>
+    </>
+  );
+}
 
 type TabsProps<T extends string> = {
   items: TabItem<T>[];
@@ -52,6 +78,7 @@ export const Tabs = <T extends string>({
                   onClick={() => onTabChange(tab.id)}
                 >
                   {tab.label}
+                  {tab.badge && <TabBadgeMark badge={tab.badge} />}
                 </button>
               ))}
             </div>
@@ -149,7 +176,7 @@ export const Tabs = <T extends string>({
           >
             {items.map((tab) => (
               <option key={tab.id} value={tab.id}>
-                {tab.label}
+                {tab.badge ? `${tab.label} (${tab.badge.label})` : tab.label}
               </option>
             ))}
           </select>
@@ -188,6 +215,7 @@ export const Tabs = <T extends string>({
                 onClick={() => onTabChange(tab.id)}
               >
                 {tab.label}
+                {tab.badge && <TabBadgeMark badge={tab.badge} />}
               </button>
               {(activeTab === tab.id || hoveredTab === tab.id) && (
                 <div

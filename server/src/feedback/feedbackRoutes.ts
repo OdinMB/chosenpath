@@ -5,6 +5,7 @@ import { sendSuccess, sendError } from "shared/responseUtils.js";
 import { SubmitFeedbackRequest } from "core/types/api.js";
 import { Logger } from "shared/logger.js";
 import { verifyUser } from "users/authMiddleware.js";
+import { notify } from "server/alerts/notify.js";
 
 const router = express.Router();
 
@@ -18,6 +19,28 @@ const submitFeedbackSchema = z.object({
   storyText: z.string().optional(),
   requestId: z.string().optional(),
 });
+
+const RATING_SAID: Record<"positive" | "negative", string> = {
+  positive: "Thumbs up",
+  negative: "Thumbs down",
+};
+
+/**
+ * Tells the owner feedback arrived (.context/owner-alerts.md): its kind and
+ * rating only, never the comment, contact, story or who sent it, since the
+ * push leaves for ntfy. Fire and forget: the answer never waits for it.
+ */
+function alertFeedbackReceived(
+  type: SubmitFeedbackRequest["type"],
+  rating: SubmitFeedbackRequest["rating"]
+): void {
+  void notify({
+    kind: "feedback_received",
+    title: `New feedback: ${type}`,
+    message: rating ? RATING_SAID[rating] : "No rating",
+    link: "/admin/feedback",
+  });
+}
 
 // Custom validation middleware
 function validateRequest(schema: z.ZodSchema) {
@@ -80,6 +103,7 @@ router.post(
         userId,
       });
 
+      alertFeedbackReceived(type, rating);
       return sendSuccess(res, { feedbackId }, requestId);
     } catch (error) {
       return sendError(

@@ -1,16 +1,21 @@
 import { jest } from "@jest/globals";
-import {
-  CONTENT_FILTER_ATTEMPTS,
-  contentFilterClassifier,
-  ContentFilterService,
-  ContentFilterUnavailableError,
-} from "../../../../src/game/services/ContentFilterService.js";
 import { productionCallLimits } from "../../../../src/shared/llm/chatModel.js";
 import type {
   ContentClassifier,
   ContentFilterVerdict,
 } from "../../../../src/game/services/ContentFilterService.js";
+import type { AlertInput } from "../../../../src/alerts/notify.js";
 import { PROHIBITED_CONTENT_RULES } from "../../../../src/shared/contentSafetyRules.js";
+
+const notify = jest.fn<(input: AlertInput) => Promise<void>>();
+jest.unstable_mockModule("../../../../src/alerts/notify.js", () => ({ notify }));
+
+const {
+  CONTENT_FILTER_ATTEMPTS,
+  contentFilterClassifier,
+  ContentFilterService,
+  ContentFilterUnavailableError,
+} = await import("../../../../src/game/services/ContentFilterService.js");
 
 const ALLOWED: ContentFilterVerdict = { isAppropriate: true, reason: "" };
 const BLOCKED: ContentFilterVerdict = {
@@ -43,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+  notify.mockReset();
 });
 
 describe("ContentFilterService.isAppropriatePrompt", () => {
@@ -76,6 +82,41 @@ describe("ContentFilterService.isAppropriatePrompt", () => {
       ContentFilterUnavailableError
     );
     expect(classify).toHaveBeenCalledTimes(CONTENT_FILTER_ATTEMPTS);
+  });
+
+  it("alerts the owner when it fails closed, under one key and without the text or the error's words", async () => {
+    const premise = "A lighthouse keeper named Ottoline Brandvik hides a letter";
+    const filter = new ContentFilterService(
+      classifierAnswering(
+        new Error("timeout"),
+        Object.assign(new Error(`429 for request about ${premise}`), { status: 429 })
+      ),
+      { alertOwner: true }
+    );
+
+    await expect(filter.isAppropriatePrompt(premise)).rejects.toBeInstanceOf(ContentFilterUnavailableError);
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert).toMatchObject({ kind: "content_filter_unavailable", repeatKey: "content-filter-unavailable" });
+    expect(alert.message).toContain("HTTP 429");
+    expect(JSON.stringify(alert)).not.toContain("Ottoline");
+  });
+
+  it("raises no alert when the retry answers", async () => {
+    const filter = new ContentFilterService(classifierAnswering(new Error("timeout"), ALLOWED), { alertOwner: true });
+
+    await filter.isAppropriatePrompt("a premise");
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("leaves the owner alone when a filter built around its own classifier (the eval's) fails", async () => {
+    const filter = new ContentFilterService(classifierAnswering(new Error("timeout"), new Error("timeout")));
+
+    await expect(filter.isAppropriatePrompt("a premise")).rejects.toBeInstanceOf(ContentFilterUnavailableError);
+
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("screens the premise for every prohibited-content rule", async () => {

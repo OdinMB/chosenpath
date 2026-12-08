@@ -14,9 +14,11 @@ const processChoice = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const storeStory = jest.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
 const broadcastStoryUpdate = jest.fn();
 const triggerPregeneration = jest.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
+const notify = jest.fn<(input: { kind: string; message: string; repeatKey?: string | null }) => Promise<void>>();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockModule = (jest as any).unstable_mockModule;
+await mockModule("../../../../src/alerts/notify.js", () => ({ __esModule: true, notify }));
 await mockModule("../../../../src/images/AIImageGenerator.js", () => ({
   __esModule: true,
   AIImageGenerator: class {
@@ -75,6 +77,8 @@ beforeEach(() => {
   broadcastStoryUpdate.mockClear();
   triggerPregeneration.mockReset();
   triggerPregeneration.mockImplementation(async () => undefined);
+  notify.mockReset();
+  notify.mockResolvedValue(undefined);
   processor = new GameQueueProcessor();
   errors = [];
   processor.events.on("operationError", (event: OperationErrorEvent) => errors.push(event));
@@ -100,6 +104,22 @@ describe("GameQueueProcessor: a failed turn", () => {
     expect(storeStory).toHaveBeenCalledTimes(1);
     expect(broadcastStoryUpdate).toHaveBeenCalledTimes(1);
     expect(errors).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("alerts the owner once a turn fails on both sends: under one key, by the error's class, never its text", async () => {
+    handleProgression.mockRejectedValue(
+      Object.assign(new Error("The keeper Ottoline Brandvik could not be planned"), { name: "OutputParserException" })
+    );
+    await processor.addOperation({ type: "moveStoryForward", gameId: "game-1", input: { story: story() } });
+    await drained();
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert).toMatchObject({ kind: "story_turn_failed", repeatKey: "story-turn-failed" });
+    expect(alert.message).toContain("OutputParserException");
+    expect(JSON.stringify(alert)).not.toContain("Ottoline");
+    expect(JSON.stringify(alert)).not.toContain("game-1");
   });
 
   it("reports a turn that fails on both sends once, and never sends it a third time", async () => {
@@ -184,5 +204,6 @@ describe("GameQueueProcessor: a failed turn", () => {
     expect(processChoice).toHaveBeenCalledTimes(1);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ operationType: "recordChoice" });
+    expect(notify).not.toHaveBeenCalled();
   });
 });

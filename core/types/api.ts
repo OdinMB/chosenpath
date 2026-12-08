@@ -117,6 +117,11 @@ export interface CreateStoryFromTemplateRequest extends ClientRequest {
    * World's ({} for none). Absent: the story takes the World's. Read with reflectionQuestionsSchema; 400 beyond it.
    */
   reflectionQuestions?: ReflectionQuestions;
+  /**
+   * Sent with the first start of a several-stories start only: how many stories it starts (2 to 12). Once that
+   * story is created, the owner gets a "several stories started" alert. Ignored when it is no whole number from 2.
+   */
+  severalStoriesCount?: number;
 }
 export interface CreateStoryInfo {
   storyId: string;
@@ -234,6 +239,87 @@ export interface SpendTotals {
     }
   >;
 }
+
+/**
+ * Admin "Notices" page: the owner's alerts (server/src/alerts/,
+ * .context/owner-alerts.md). No alert carries a person's data.
+ */
+
+/** How bad an owner alert is; a critical one always pushes, even past the daily cap. */
+export type AlertSeverity = "critical" | "warning" | "info";
+
+/** ntfy's priorities: 1 min, 2 low (silent, in the drawer), 3 default, 4 high, 5 urgent. */
+export type PushPriority = 1 | 2 | 3 | 4 | 5;
+export const PUSH_PRIORITIES: readonly PushPriority[] = [1, 2, 3, 4, 5];
+
+/** One alert on the Notices page: a repeat of the same problem raises its count instead of adding a row. */
+export interface OwnerAlert {
+  id: string;
+  kind: string;
+  severity: AlertSeverity;
+  title: string;
+  message: string;
+  /** A relative admin path such as "/admin/system", or null */
+  link: string | null;
+  count: number;
+  /** ISO 8601, UTC */
+  firstOccurredAt: string;
+  lastOccurredAt: string;
+  /** null while unseen */
+  seenAt: string | null;
+}
+
+/** GET /admin/notices: the newest alerts first, and how many are unseen. */
+export interface OwnerAlertList {
+  alerts: OwnerAlert[];
+  unseen: number;
+}
+
+/** GET /admin/notices/count: the admin header's badge. */
+export interface UnseenAlertCount {
+  unseen: number;
+  unseenCritical: number;
+}
+
+/** POST /admin/notices/seen: how many alerts it marked seen. */
+export interface MarkedSeen {
+  marked: number;
+}
+
+/** One kind's row on the push settings page. */
+export interface AlertKindPushSetting {
+  kind: string;
+  label: string;
+  description: string;
+  severity: AlertSeverity;
+  /** A kind the public can raise is held to its own daily cap inside the shared one; null for none */
+  dailyCap: number | null;
+  enabled: boolean;
+  priority: PushPriority;
+  /** No override saved: the code's default */
+  isDefault: boolean;
+  /** ISO 8601, when the override was saved; null for the default */
+  updatedAt: string | null;
+}
+
+/** GET /admin/notices/push: whether push is set up (never the topic or token), today's count and the kinds. */
+export interface AlertPushStatus {
+  configured: boolean;
+  /** Today's pushes (UTC); critical ones can take `sent` past `limit` */
+  cap: { sent: number; limit: number };
+  /** The newest failed push within a week: a short reason such as "HTTP 401" or "timed out" */
+  lastFailure: { at: string; reason: string } | null;
+  kinds: AlertKindPushSetting[];
+}
+
+/** PUT /admin/notices/push/kinds/:kind */
+export interface UpdateAlertPushSettingRequest extends ClientRequest {
+  enabled: boolean;
+  priority: PushPriority;
+}
+
+/** POST /admin/notices/push/test */
+export type TestPushResult = { ok: true } | { ok: false; reason: string };
 
 /**
  * User basics

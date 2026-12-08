@@ -34,6 +34,8 @@ jest.unstable_mockModule("../../../src/stories/userStoryService.js", () => ({
 jest.unstable_mockModule("../../../src/stories/StoryDbService.js", () => ({
   storyDbService: { assignUserToPlayerSlot: jest.fn() },
 }));
+const notify = jest.fn<(input: { kind: string; title: string; message: string }) => Promise<void>>();
+jest.unstable_mockModule("../../../src/alerts/notify.js", () => ({ notify }));
 
 const { default: router } = await import("../../../src/users/userRoutes.js");
 const { addressKey, checkRateLimit } = await import("../../../src/shared/rateLimiter.js");
@@ -88,6 +90,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   createUser.mockReset();
   authenticateUser.mockReset();
+  notify.mockReset();
 });
 
 describe("POST /auth/register", () => {
@@ -125,6 +128,30 @@ describe("POST /auth/register", () => {
     expect(checkRateLimit(addressKey(request.address), "register").requestsRemaining).toBe(
       RATE_LIMITS.register.maxRequests
     );
+  });
+
+  it("tells the owner an account was created, never whose, without waiting for the alert", async () => {
+    createUser.mockResolvedValue({ id: "user-7" });
+    notify.mockImplementation(() => new Promise(() => undefined));
+    const request = fromNewAddress(SIGN_UP);
+
+    const sent = await call(handlerOf("/auth/register"), request);
+
+    expect(sent.statusCode).toBe(200);
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert).toMatchObject({ kind: "account_created", title: "New account" });
+    for (const personal of [SIGN_UP.email, SIGN_UP.username, "user-7", request.address]) {
+      expect(JSON.stringify(alert)).not.toContain(personal);
+    }
+  });
+
+  it("raises nothing for a sign-up that created no account", async () => {
+    createUser.mockRejectedValue(new Error("Username already taken"));
+
+    await call(handlerOf("/auth/register"), fromNewAddress(SIGN_UP));
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 

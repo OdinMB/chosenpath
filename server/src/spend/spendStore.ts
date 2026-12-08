@@ -23,23 +23,26 @@ export function utcDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Adds one call's cost to its day and bucket. */
+/** Adds one call's cost to its day and bucket; answers the bucket's total for the day after it. */
 export async function addSpend(
   day: string,
   bucket: SpendBucket,
   usd: number,
   kind: SpendKind
-): Promise<void> {
-  await getDb().query(
+): Promise<number> {
+  const result = await getDb().query<{ usd: string }>(
     `INSERT INTO spend_daily (day, bucket, usd, text_calls, image_calls, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (day, bucket) DO UPDATE SET
        usd = spend_daily.usd + EXCLUDED.usd,
        text_calls = spend_daily.text_calls + EXCLUDED.text_calls,
        image_calls = spend_daily.image_calls + EXCLUDED.image_calls,
-       updated_at = EXCLUDED.updated_at`,
+       updated_at = EXCLUDED.updated_at
+     RETURNING usd`,
     [day, bucket, usd, kind === "text" ? 1 : 0, kind === "image" ? 1 : 0, Date.now()]
   );
+  const row = result.rows[0];
+  return row ? Number(row.usd) : usd;
 }
 
 /** A bucket's cost on a day, 0 when nothing was spent. */

@@ -506,6 +506,10 @@ Create a story from an existing template.
   // A several-stories start, signed in only: reflection questions by outcome id, in place
   // of the World's ({} for none). Absent: the story takes the World's.
   reflectionQuestions?: Record<string, string[]>,
+  // The first start of a several-stories start only: how many stories it starts (2 to 12).
+  // Once this story is created, a signed-in start raises the several_stories_started owner
+  // alert (.context/owner-alerts.md). Anything else is ignored.
+  severalStoriesCount?: number,
   requestId?: string
 }
 ```
@@ -1606,6 +1610,61 @@ Today's and this month's AI spend per bucket (`anonymous`, `account`, `other`; U
 **Error Cases:**
 
 - `500`: Failed to load the spend totals
+
+---
+
+## Admin Notices Endpoints
+
+The admin "Notices" page's routes (`server/src/alerts/adminNoticeRoutes.ts`; `/admin/notices` and `/admin/notices/push` in the client), another exception to this document's non-admin scope: the owner's alerts and their push settings (`.context/owner-alerts.md`). One guard covers every path under `/admin/notices`: an admin (`verifyAdmin`), else `401` (not signed in or an expired session) or `403`, before anything is read or written. Every answer is sent with `Cache-Control: private, no-store`. No answer holds the ntfy topic or token. Types: `core/types/api.ts`, "Admin Notices".
+
+### List Notices
+
+**GET** `/admin/notices` (`?show=unseen` for the unseen ones only)
+
+**Response:** `OwnerAlertList`: `alerts` (the newest 200 by last occurrence: `id`, `kind`, `severity`, `title`, `message`, `link`, `count`, `firstOccurredAt`, `lastOccurredAt`, `seenAt`) and `unseen`.
+
+### Count Unseen Notices
+
+**GET** `/admin/notices/count`
+
+**Response:** `UnseenAlertCount`: `unseen` and `unseenCritical`, for the header's badge.
+
+### Mark Notices Seen
+
+**POST** `/admin/notices/seen` marks every unseen notice seen; **Response:** `MarkedSeen` (`marked`).
+
+**POST** `/admin/notices/:id/seen` marks one; **Response:** the `OwnerAlert`, or `404` "Notice not found".
+
+### Get Push Status
+
+**GET** `/admin/notices/push`
+
+**Response:** `AlertPushStatus`: `configured` (whether `NTFY_TOPIC` is set), `cap` (`sent` today in UTC, `limit` 50), `lastFailure` (`at`, `reason` such as `HTTP 401`, the newest within 7 days, or null) and `kinds` (per kind: `kind`, `label`, `description`, `severity`, `dailyCap`, `enabled`, `priority`, `isDefault`, `updatedAt`).
+
+### Update a Kind's Push Setting
+
+**PUT** `/admin/notices/push/kinds/:kind`
+
+**Request Body:** `{ enabled: boolean, priority: 1 | 2 | 3 | 4 | 5 }`
+
+**Response:** the kind's `AlertKindPushSetting` as saved.
+
+**Error Cases:**
+
+- `400`: `enabled` or `priority` missing or out of range; nothing is saved
+- `404` "Unknown alert kind": a kind outside the catalog
+
+### Send a Test Push
+
+**POST** `/admin/notices/push/test`
+
+Publishes a test notification past the settings, the noise rule and the daily cap; a failure is recorded like any other.
+
+**Response:** `TestPushResult`: `{ ok: true }` or `{ ok: false, reason }` with the short reason.
+
+**Error Cases:**
+
+- `400`: Push is not configured (`NTFY_TOPIC` unset)
 
 ---
 

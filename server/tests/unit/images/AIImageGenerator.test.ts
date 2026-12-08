@@ -38,6 +38,9 @@ jest.unstable_mockModule("../../../src/spend/spendLedger.js", () => ({
   recordRefusedImageCall,
 }));
 
+const notify = jest.fn<(input: { kind: string; message: string; repeatKey?: string | null }) => Promise<void>>();
+jest.unstable_mockModule("../../../src/alerts/notify.js", () => ({ notify }));
+
 const { AIImageGenerator, ImageGenerationError } = await import(
   "../../../src/images/AIImageGenerator.js"
 );
@@ -106,6 +109,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   recordImageCall.mockReset();
   recordRefusedImageCall.mockReset();
+  notify.mockReset();
 });
 
 afterAll(() => {
@@ -205,6 +209,49 @@ describe("AIImageGenerator spend", () => {
     expect(recordRefusedImageCall).toHaveBeenCalledTimes(1);
     expect(recordRefusedImageCall).toHaveBeenCalledWith({ storyId: STORY_ID });
     expect(recordImageCall).not.toHaveBeenCalled();
+  });
+});
+
+describe("AIImageGenerator owner alert", () => {
+  function failingWith(error: Error): ImageApiClient {
+    return {
+      images: {
+        generate: async () => Promise.reject(error),
+        edit: async () => Promise.reject(error),
+      },
+    };
+  }
+
+  it("alerts the owner when a request fails, under one key, by its short reason, never the prompt or the error's words", async () => {
+    const outage = Object.assign(new Error("Server error while drawing Ottoline Brandvik"), { status: 503 });
+    const generator = new AIImageGenerator(failingWith(outage));
+    const story = createMockStory({ id: STORY_ID, generateImages: true });
+
+    await expect(
+      generator.generateBeatImage(story, makeRequest("alerted_beat_image", "Ottoline in a frozen harbour"))
+    ).rejects.toBeInstanceOf(ImageGenerationError);
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    const [alert] = notify.mock.calls[0]!;
+    expect(alert).toMatchObject({ kind: "image_generation_failed", repeatKey: "image-generation-failed" });
+    expect(alert.message).toContain("HTTP 503");
+    expect(JSON.stringify(alert)).not.toContain("Ottoline");
+    expect(JSON.stringify(alert)).not.toContain(STORY_ID);
+  });
+
+  it("raises no alert for a content refusal, which is the API's answer and no failure", async () => {
+    const refusal = Object.assign(new Error("Your request was rejected by the safety system."), {
+      status: 400,
+      code: "moderation_blocked",
+    });
+    const generator = new AIImageGenerator(failingWith(refusal));
+    const story = createMockStory({ id: STORY_ID, generateImages: true });
+
+    await expect(
+      generator.generateBeatImage(story, makeRequest("refused_alert_image", "a harbour"))
+    ).rejects.toBeInstanceOf(ImageGenerationError);
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 

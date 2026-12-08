@@ -6,6 +6,9 @@
 - **templates**: Public library entries, tags, ratings
 - **feedback**: User feedback and content moderation
 - **spend_daily**: AI spend per UTC day and bucket (`anonymous`, `account` or `other`, by who started the story): `day`, `bucket`, `usd`, `text_calls`, `image_calls`, `updated_at`. Totals only, with no user id, address, story id or text. Every AI call adds to its row (`server/src/spend/`); the daily spend ceilings and `/admin/system` read it
+- **owner_alerts**: the owner's alerts for `/admin/notices` (`server/src/alerts/alertStore.ts`, `.context/owner-alerts.md`): `id`, `kind`, `severity` (`critical`, `warning`, `info`), `title`, `message` (at most 2,000 characters), `link`, `repeat_key` (unique; a repeat folds into its row), `count`, `first_occurred_at`, `last_occurred_at`, `seen_at`, `pushed_at` (the push claim). No personal data. Seen rows last occurring over 90 days ago are pruned with each recording
+- **alert_push_settings**: the owner's per-kind push overrides: `kind`, `enabled`, `priority` (1 to 5), `updated_at`. A kind without a row pushes by its default (`server/src/alerts/alertKinds.ts`)
+- **alert_push_days**: the push ledger per UTC day: `day`, `sent`, `kind_sent` (JSONB, pushes per kind), `pause_sent`, `last_failure_at`, `last_failure` (a short reason such as `HTTP 401`). Rows older than 30 days are pruned
 
 The server creates the tables at startup (`initializeDatabase` in `server/src/shared/db.ts`). It connects with `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USER` and `DB_PASSWORD`; unset ones fall back to the docker-compose database (`server/src/shared/dbSettings.ts`).
 
