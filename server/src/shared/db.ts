@@ -233,8 +233,13 @@ export async function initializeDatabase() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )
     `);
+    // Now or in the day's bundle; NULL: the kind's default
+    await pool.query(`
+      ALTER TABLE alert_push_settings
+        ADD COLUMN IF NOT EXISTS delivery TEXT CHECK (delivery IN ('now', 'bundled'))
+    `);
 
-    // Pushes per UTC day against the daily cap, by kind, and the day's last failure
+    // Pushes per UTC day against the daily cap, by kind, the day's last failure, and its bundle's last change and publish
     await pool.query(`
       CREATE TABLE IF NOT EXISTS alert_push_days (
         day DATE PRIMARY KEY,
@@ -243,6 +248,39 @@ export async function initializeDatabase() {
         pause_sent BOOLEAN NOT NULL DEFAULT FALSE,
         last_failure_at TIMESTAMPTZ,
         last_failure TEXT
+      )
+    `);
+    await pool.query(`
+      ALTER TABLE alert_push_days
+        ADD COLUMN IF NOT EXISTS bundle_changed_at TIMESTAMPTZ,
+        ADD COLUMN IF NOT EXISTS bundle_published_at TIMESTAMPTZ
+    `);
+
+    // The day's bundle: bundled alerts counted by kind and, where the kind has one, a name from a fixed list
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS alert_bundle_counts (
+        day DATE NOT NULL,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        count INTEGER NOT NULL DEFAULT 0,
+        priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 2),
+        PRIMARY KEY (day, kind, name)
+      )
+    `);
+
+    // Signs of use: the running total per kind (real users only), and each milestone reached, once
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS alert_good_news (
+        kind TEXT PRIMARY KEY,
+        total INTEGER NOT NULL
+      )
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS alert_good_news_milestones (
+        kind TEXT NOT NULL,
+        threshold INTEGER NOT NULL,
+        reached_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (kind, threshold)
       )
     `);
 

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 
 /*
  * The daily push cap: 50 pushes a UTC day, counted in the database so it
- * survives a crash loop's restarts; critical alerts count but are never
- * turned away; a kind the public can raise is held to its own smaller cap; the
+ * survives a crash loop's restarts; alerts at priority 3 and above count but are
+ * never turned away; a kind the public can raise is held to its own smaller cap; the
  * first alert the full cap turns away sends one "paused" message. While the
  * database can't answer, each process counts by the same rules.
  */
@@ -19,9 +19,9 @@ const { kindDailyCap } = await import("../../../src/alerts/alertKinds.js");
 
 const NOW = new Date("2026-12-08T15:00:00Z");
 const NEXT_DAY = new Date("2026-12-09T00:00:01Z");
-const WARNING = { critical: false, kind: "story_turn_failed" };
-const CRITICAL = { critical: true, kind: "process_crash" };
-const FEEDBACK = { critical: false, kind: "feedback_received" };
+const WARNING = { exempt: false, kind: "story_turn_failed" };
+const LOUD = { exempt: true, kind: "process_crash" };
+const FEEDBACK = { exempt: false, kind: "feedback_received" };
 
 beforeEach(() => {
   mockQuery.mockReset();
@@ -48,10 +48,10 @@ describe("takePushSlot against the database", () => {
     expect(update?.[1]).toEqual(["2026-12-08", "feedback_received", false, DAILY_PUSH_CAP, kindDailyCap("feedback_received")]);
   });
 
-  it("holds a kind without its own cap to the shared one, and says a critical push may pass it", async () => {
+  it("holds a kind without its own cap to the shared one, and says a push at priority 3 or above may pass it", async () => {
     mockQuery.mockResolvedValue({ rows: [{ sent: 51 }] });
 
-    await takePushSlot(NOW, CRITICAL);
+    await takePushSlot(NOW, LOUD);
 
     const update = mockQuery.mock.calls.find(([sql]) => sql.startsWith("UPDATE"));
     expect(update?.[1]).toEqual(["2026-12-08", "process_crash", true, DAILY_PUSH_CAP, DAILY_PUSH_CAP]);
@@ -69,7 +69,7 @@ describe("the cap while the database can't answer", () => {
     mockQuery.mockRejectedValue(new Error("connect ECONNREFUSED"));
   });
 
-  async function take(times: number, request: { critical: boolean; kind: string }, now = NOW): Promise<boolean[]> {
+  async function take(times: number, request: { exempt: boolean; kind: string }, now = NOW): Promise<boolean[]> {
     const results: boolean[] = [];
     for (let i = 0; i < times; i++) results.push(await takePushSlot(now, request));
     return results;
@@ -82,12 +82,12 @@ describe("the cap while the database can't answer", () => {
     expect(results.slice(-3)).toEqual([false, false, false]);
   });
 
-  it("still lets a critical push through past the cap", async () => {
+  it("still lets a push at priority 3 or above through past the cap", async () => {
     await take(DAILY_PUSH_CAP, WARNING);
 
     expect(await takePushSlot(NOW, WARNING)).toBe(false);
-    expect(await takePushSlot(NOW, CRITICAL)).toBe(true);
-    expect(await takePushSlot(NOW, CRITICAL)).toBe(true);
+    expect(await takePushSlot(NOW, LOUD)).toBe(true);
+    expect(await takePushSlot(NOW, LOUD)).toBe(true);
   });
 
   it("holds a public kind to its own cap and leaves the rest of the day for other kinds", async () => {

@@ -1639,19 +1639,19 @@ The admin "Notices" page's routes (`server/src/alerts/adminNoticeRoutes.ts`; `/a
 
 **GET** `/admin/notices/push`
 
-**Response:** `AlertPushStatus`: `configured` (whether `NTFY_TOPIC` is set), `cap` (`sent` today in UTC, `limit` 50), `lastFailure` (`at`, `reason` such as `HTTP 401`, the newest within 7 days, or null) and `kinds` (per kind: `kind`, `label`, `description`, `severity`, `dailyCap`, `enabled`, `priority`, `isDefault`, `updatedAt`).
+**Response:** `AlertPushStatus`: `configured` (whether `NTFY_TOPIC` is set), `cap` (`sent` today in UTC, `limit` 50), `lastFailure` (`at`, `reason` such as `HTTP 401`, the newest within 7 days, or null) and `kinds` (per kind: `kind`, `label`, `description`, `severity`, `dailyCap`, `maxPriority` (2 for a kind the public can raise, else 5), `earlyPings` (a sign of use's first pushes one by one, or null), `enabled`, `priority`, `delivery` (`now` or `bundled`), `isDefault`, `updatedAt`).
 
 ### Update a Kind's Push Setting
 
 **PUT** `/admin/notices/push/kinds/:kind`
 
-**Request Body:** `{ enabled: boolean, priority: 1 | 2 | 3 | 4 | 5 }`
+**Request Body:** `{ enabled: boolean, priority: 1 | 2 | 3 | 4 | 5, delivery: "now" | "bundled" }`
 
 **Response:** the kind's `AlertKindPushSetting` as saved.
 
 **Error Cases:**
 
-- `400`: `enabled` or `priority` missing or out of range; nothing is saved
+- `400`: `enabled`, `priority` or `delivery` missing or out of range; a priority above the kind's `maxPriority` (a kind the public can raise: 2 at most); or `bundled` above priority 2. Nothing is saved
 - `404` "Unknown alert kind": a kind outside the catalog
 
 ### Send a Test Push

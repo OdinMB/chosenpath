@@ -9,6 +9,8 @@ import { templateDbService } from "server/templates/TemplateDbService.js";
  * created the owner hears how many and from which World. A published World is
  * named by its title, which the public sees anyway; any other only by its
  * status, since its title is a person's own text. Never who started them.
+ * The push says only how many (its kind's template); the World is named on
+ * the Notices page only.
  */
 
 /** The counts a several-stories start can send, as the client's form allows them. */
@@ -44,5 +46,6 @@ export async function alertSeveralStoriesStarted(templateId: string, count: numb
     title: `${count} stories starting at once`,
     message: `A signed-in account is starting ${count} stories at once from ${world}.`,
     link: "/admin/stories",
+    push: { count },
   });
 }

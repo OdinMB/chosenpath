@@ -4,7 +4,7 @@ import { saveFeedback } from "server/feedback/FeedbackService.js";
 import { sendSuccess, sendError } from "shared/responseUtils.js";
 import { SubmitFeedbackRequest } from "core/types/api.js";
 import { Logger } from "shared/logger.js";
-import { verifyUser } from "users/authMiddleware.js";
+import { isAdminUser, verifyUser } from "users/authMiddleware.js";
 import { notify } from "server/alerts/notify.js";
 
 const router = express.Router();
@@ -39,6 +39,7 @@ function alertFeedbackReceived(
     title: `New feedback: ${type}`,
     message: rating ? RATING_SAID[rating] : "No rating",
     link: "/admin/feedback",
+    push: { type, rating },
   });
 }
 
@@ -103,7 +104,8 @@ router.post(
         userId,
       });
 
-      alertFeedbackReceived(type, rating);
+      // The owner's own feedback is no sign of use
+      if (!isAdminUser(req.user)) alertFeedbackReceived(type, rating);
       return sendSuccess(res, { feedbackId }, requestId);
     } catch (error) {
       return sendError(

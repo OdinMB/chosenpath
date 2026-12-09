@@ -245,12 +245,16 @@ export interface SpendTotals {
  * .context/owner-alerts.md). No alert carries a person's data.
  */
 
-/** How bad an owner alert is; a critical one always pushes, even past the daily cap. */
+/** How the Notices page marks an alert; how loudly it pushes is its kind's priority. */
 export type AlertSeverity = "critical" | "warning" | "info";
 
-/** ntfy's priorities: 1 min, 2 low (silent, in the drawer), 3 default, 4 high, 5 urgent. */
+/** ntfy's priorities: 1 min, 2 low (silent, in the drawer), 3 default, 4 high, 5 urgent. 3 and above always push, even past the daily cap. */
 export type PushPriority = 1 | 2 | 3 | 4 | 5;
 export const PUSH_PRIORITIES: readonly PushPriority[] = [1, 2, 3, 4, 5];
+
+/** Whether a kind's alerts push one by one, or only as counts in the day's one bundle notification (priority 1 or 2 only). */
+export type PushDelivery = "now" | "bundled";
+export const PUSH_DELIVERIES: readonly PushDelivery[] = ["now", "bundled"];
 
 /** One alert on the Notices page: a repeat of the same problem raises its count instead of adding a row. */
 export interface OwnerAlert {
@@ -294,8 +298,13 @@ export interface AlertKindPushSetting {
   severity: AlertSeverity;
   /** A kind the public can raise is held to its own daily cap inside the shared one; null for none */
   dailyCap: number | null;
+  /** The loudest priority the server accepts for it: 2 for a kind the public can raise, else 5 */
+  maxPriority: PushPriority;
+  /** A sign of use: its first this-many push one by one ("#3"), then milestones; null for a problem */
+  earlyPings: number | null;
   enabled: boolean;
   priority: PushPriority;
+  delivery: PushDelivery;
   /** No override saved: the code's default */
   isDefault: boolean;
   /** ISO 8601, when the override was saved; null for the default */
@@ -305,7 +314,7 @@ export interface AlertKindPushSetting {
 /** GET /admin/notices/push: whether push is set up (never the topic or token), today's count and the kinds. */
 export interface AlertPushStatus {
   configured: boolean;
-  /** Today's pushes (UTC); critical ones can take `sent` past `limit` */
+  /** Today's pushes (UTC); those at priority 3 and above can take `sent` past `limit` */
   cap: { sent: number; limit: number };
   /** The newest failed push within a week: a short reason such as "HTTP 401" or "timed out" */
   lastFailure: { at: string; reason: string } | null;
@@ -316,6 +325,7 @@ export interface AlertPushStatus {
 export interface UpdateAlertPushSettingRequest extends ClientRequest {
   enabled: boolean;
   priority: PushPriority;
+  delivery: PushDelivery;
 }
 
 /** POST /admin/notices/push/test */

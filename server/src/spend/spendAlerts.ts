@@ -1,4 +1,5 @@
 import type { SpendBucket } from "core/types/api.js";
+import { BUCKET_NAMES, type CeilingedBucket } from "server/alerts/alertKinds.js";
 import { notify, type AlertInput } from "server/alerts/notify.js";
 
 /*
@@ -13,13 +14,6 @@ import { notify, type AlertInput } from "server/alerts/notify.js";
 
 /** The share of a bucket's daily ceiling whose crossing raises spend_ceiling_near. */
 export const SPEND_NEAR_SHARE = 0.8;
-
-type CeilingedBucket = Exclude<SpendBucket, "other">;
-
-const BUCKET_NAMES: Record<CeilingedBucket, string> = {
-  anonymous: "stories without an account",
-  account: "stories of signed-in users",
-};
 
 const CEILING_SETTINGS: Record<CeilingedBucket, string> = {
   anonymous: "SPEND_CEILING_ANONYMOUS_USD_PER_DAY",
@@ -55,6 +49,7 @@ export function alertCeilingReached(bucket: CeilingedBucket, ceiling: number, sp
       `their new images are refused until midnight UTC. ${CEILING_SETTINGS[bucket]} in Render sets the ceiling.`,
     link: SPEND_LINK,
     repeatKey: `spend-ceiling-reached:${bucket}:${day}`,
+    push: { bucket, ceilingUsd: ceiling },
   });
 }
 
@@ -78,6 +73,7 @@ export function alertIfNearCeiling(
       `new ${BUCKET_NAMES[bucket]} and their new images are refused until midnight UTC.`,
     link: SPEND_LINK,
     repeatKey: `spend-ceiling-near:${bucket}:${day}`,
+    push: { bucket, spentUsd: after, ceilingUsd: ceiling },
   });
 }
 

@@ -68,12 +68,12 @@ The static site's build variables `VITE_WS_SERVER_URL` and `VITE_API_URL` (`clie
 The server pushes owner alerts to the owner's phone through ntfy (`.context/owner-alerts.md`). Three variables, set in the Render dashboard (there is no `render.yaml`; saving one redeploys), listed in `server/env.example`:
 
 - `NTFY_TOPIC`: the topic the phone subscribes to. Unset, nothing pushes and the alerts are only recorded for `/admin/notices`. A secret: the project prefix plus about 20 random letters and digits.
-- `NTFY_TOKEN`: an ntfy access token, sent as a Bearer header. Optional on the free tier; needed for a reserved topic. A secret.
+- `NTFY_TOKEN`: an ntfy access token, sent as a Bearer header. Optional for an unreserved topic; needed for a reserved one. Set it on the owner's Supporter account. A secret.
 - `NTFY_URL`: the ntfy server, `https://ntfy.sh` when unset.
 
 None of them is stored in the database, answered by an API or logged. The owner's setup, once:
 
-1. Choose ntfy's free account (the default) or Supporter. Create the topic name as above; on Supporter, reserve it.
+1. Use the owner's ntfy Supporter account (paid until 2027-12-12: 2,500 messages a day and 3 reserved topics, shared by all his projects). Create the topic name as above. Chosen Path is a side project, so its topic stays unreserved unless a reserved slot is free and he wants it there; the alerts carry no specifics, which is what makes an unguessable unreserved topic enough.
 2. In ntfy.sh/app, open Account, then Access tokens, and create a token.
 3. On the phone: install the ntfy app, log in to `https://ntfy.sh` under Settings, then Manage users, and subscribe to the topic. On Android, allow unrestricted battery use or turn on instant delivery for the subscription.
 4. On the desktop (optional): open ntfy.sh/app in Chrome or Edge, log in, subscribe, allow notifications and install it as an app.

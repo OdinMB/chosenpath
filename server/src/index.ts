@@ -12,6 +12,7 @@ import { CSRF_COOKIE, verifyCsrfToken } from "./shared/csrf.js";
 import { trustProxyHops } from "./shared/clientAddress.js";
 import { spendCeilings } from "./spend/spendLedger.js";
 import { installCrashHandlers } from "./alerts/processCrash.js";
+import { startBundleTicks } from "./alerts/alertPush.js";
 import cookieParser from "cookie-parser";
 import crypto from "crypto";
 dotenv.config();
@@ -53,6 +54,8 @@ async function startServer() {
 
     // Schedule periodic cleanup of expired sessions (every hour)
     setInterval(cleanupExpiredSessions, 60 * 60 * 1000);
+    // Publish the day's bundle of owner alerts when it changed (every hour)
+    startBundleTicks();
 
     const app = express();
     // With a hop count it governs only req.protocol: limits read clientAddress.ts, never req.ip

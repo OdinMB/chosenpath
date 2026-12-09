@@ -7,8 +7,9 @@ import { sendThrough, type RouterAnswer } from "../../helpers/routerRequests.js"
  * hours and routes Android delivery through Google: so nothing a person sent
  * may reach a push. Each public kind is raised here end to end, from its route
  * through notify() to the request ntfy would get, with distinctive personal
- * data in the request; none of it may appear in the push. The database is
- * down, so every step takes its fallback and still pushes.
+ * data in the request; none of it may appear in the push. The database counts
+ * each as its kind's first, an early ping that pushes at once, and is down for
+ * everything else, so every other step takes its fallback and still pushes.
  *
  * The cases come from the catalog: a kind with a daily cap is raised by the
  * public, and a new one without a case here fails the first test.
@@ -129,7 +130,13 @@ async function pushesReach(count: number): Promise<void> {
 
 beforeEach(() => {
   process.env.NTFY_TOPIC = "chosenpath-privacy-test";
-  mockQuery.mockRejectedValue(Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), { code: "ECONNREFUSED" }));
+  // The database counts each as the kind's first (an early ping, which pushes now) and is down for the rest
+  mockQuery.mockImplementation(async (sql) => {
+    if (sql.includes("FROM alert_good_news WHERE")) return { rows: [] };
+    if (sql.includes("COUNT(*)::int AS n")) return { rows: [{ n: 1 }] };
+    if (sql.includes("INSERT INTO alert_good_news ")) return { rows: [{ total: 1, milestone: null }] };
+    throw Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), { code: "ECONNREFUSED" });
+  });
   resetPushMemory();
   resetPushSettingsCache();
   fetchMock = jest.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 200 }));

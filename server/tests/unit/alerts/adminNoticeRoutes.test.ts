@@ -56,7 +56,7 @@ function answerQueries(): void {
     if (sql.includes("COUNT(*)")) return { rows: [{ unseen: 0, unseen_critical: 0 }] };
     if (sql.includes("FROM alert_push_settings")) return { rows: [] };
     if (sql.includes("INSERT INTO alert_push_settings")) {
-      return { rows: [{ kind: "story_turn_failed", enabled: false, priority: 2, updated_at: new Date("2026-12-08T10:00:00Z") }] };
+      return { rows: [{ kind: "story_turn_failed", enabled: false, priority: 2, delivery: "now", updated_at: new Date("2026-12-08T10:00:00Z") }] };
     }
     if (sql.includes("SELECT last_failure_at")) {
       return { rows: [{ last_failure_at: new Date("2026-12-08T09:00:00Z"), last_failure: "HTTP 401" }] };
@@ -119,7 +119,7 @@ describe("who may use the Notices API", () => {
 
   describe.each(everyRoute())("%s %s", (method, url) => {
     it.each(REFUSED)("refuses %s before touching anything", async (_who, session, status) => {
-      const answer = await send(method, url, { session, body: { enabled: false, priority: 2 } });
+      const answer = await send(method, url, { session, body: { enabled: false, priority: 2, delivery: "now" } });
 
       expect(answer.statusCode).toBe(status);
       expect(answer.body.data).toBeUndefined();
@@ -128,7 +128,7 @@ describe("who may use the Notices API", () => {
     });
 
     it("answers an admin, uncached", async () => {
-      const answer = await send(method, url, { session: sessionOf(ADMIN), body: { enabled: false, priority: 2 } });
+      const answer = await send(method, url, { session: sessionOf(ADMIN), body: { enabled: false, priority: 2, delivery: "now" } });
 
       expect([200, 404]).toContain(answer.statusCode);
       expect(answer.headers["cache-control"]).toBe("private, no-store");
@@ -141,7 +141,7 @@ describe("the push settings", () => {
     const status = await send("GET", "/admin/notices/push", { session: sessionOf(ADMIN) });
     const saved = await send("PUT", "/admin/notices/push/kinds/story_turn_failed", {
       session: sessionOf(ADMIN),
-      body: { enabled: false, priority: 2 },
+      body: { enabled: false, priority: 2, delivery: "now" },
     });
     const test = await send("POST", "/admin/notices/push/test", { session: sessionOf(ADMIN) });
 
@@ -170,15 +170,39 @@ describe("the push settings", () => {
   it("answers 404 for a kind outside the catalog and 400 for a setting out of range, saving nothing", async () => {
     const unknown = await send("PUT", "/admin/notices/push/kinds/no_such_kind", {
       session: sessionOf(ADMIN),
-      body: { enabled: true, priority: 3 },
+      body: { enabled: true, priority: 3, delivery: "now" },
     });
     const outOfRange = await send("PUT", "/admin/notices/push/kinds/story_turn_failed", {
       session: sessionOf(ADMIN),
-      body: { enabled: true, priority: 9 },
+      body: { enabled: true, priority: 9, delivery: "now" },
     });
 
     expect(unknown.statusCode).toBe(404);
     expect(outOfRange.statusCode).toBe(400);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes("INSERT INTO alert_push_settings"))).toBe(false);
+  });
+
+  it.each(["feedback_received", "account_created", "newsletter_signup", "several_stories_started"])(
+    "refuses a priority above 2 for %s, which the public can raise, saving nothing",
+    async (kind) => {
+      const answer = await send("PUT", `/admin/notices/push/kinds/${kind}`, {
+        session: sessionOf(ADMIN),
+        body: { enabled: true, priority: 3, delivery: "now" },
+      });
+
+      expect(answer.statusCode).toBe(400);
+      expect(String(answer.body.message ?? answer.body.error ?? JSON.stringify(answer.body))).toMatch(/priority 2 at most/);
+      expect(mockQuery.mock.calls.some(([sql]) => sql.includes("INSERT INTO alert_push_settings"))).toBe(false);
+    }
+  );
+
+  it("refuses bundling above priority 2, saving nothing", async () => {
+    const answer = await send("PUT", "/admin/notices/push/kinds/story_turn_failed", {
+      session: sessionOf(ADMIN),
+      body: { enabled: true, priority: 3, delivery: "bundled" },
+    });
+
+    expect(answer.statusCode).toBe(400);
     expect(mockQuery.mock.calls.some(([sql]) => sql.includes("INSERT INTO alert_push_settings"))).toBe(false);
   });
 });
