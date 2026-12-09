@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  PUSH_DELIVERIES,
   PUSH_PRIORITIES,
   type AlertKindPushSetting,
   type AlertPushStatus,
+  type PushDelivery,
   type PushPriority,
   type TestPushResult,
 } from "core/types/api";
@@ -11,9 +13,10 @@ import { adminNoticesApi } from "../adminApi";
 import { AdminLink } from "./AdminLink";
 import {
   capLine,
+  DELIVERY_LABELS,
+  kindNote,
   lastFailureLine,
   PRIORITY_LABELS,
-  SEVERITY_LABELS,
 } from "./noticeFormat";
 
 /*
@@ -89,35 +92,39 @@ function StatusPanel({
  * notice and three fixed columns (fixed, so the heads' grid lines up with
  * each kind's; the priority column fits the longest priority's name).
  */
-const KIND_COLUMNS = "gap-2 lg:grid-cols-[minmax(0,1fr)_5rem_19rem_4.5rem] lg:gap-x-4 lg:items-start";
+const KIND_COLUMNS = "gap-2 lg:grid-cols-[minmax(0,1fr)_5rem_19rem_11rem_4.5rem] lg:gap-x-4 lg:items-start";
+
+type KindChange = Pick<AlertKindPushSetting, "enabled" | "priority" | "delivery">;
+
+const SELECT_CLASSES =
+  "max-w-full lg:w-full rounded-md border border-gray-300 bg-white py-1 pl-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:text-gray-400";
 
 function KindRow({
   setting,
   onChange,
 }: {
   setting: AlertKindPushSetting;
-  onChange: (kind: string, next: { enabled: boolean; priority: PushPriority }) => void;
+  onChange: (kind: string, next: KindChange) => void;
 }) {
   const switchId = `push-${setting.kind}-enabled`;
   const priorityId = `push-${setting.kind}-priority`;
+  const deliveryId = `push-${setting.kind}-delivery`;
+  const current: KindChange = { enabled: setting.enabled, priority: setting.priority, delivery: setting.delivery };
+  const canBundle = setting.priority <= 2;
   return (
     <li className={`grid ${KIND_COLUMNS} border-t border-primary-100 py-3`}>
       <div>
         <h3 className="font-medium text-primary">{setting.label}</h3>
-        <div className="text-xs text-gray-600">
-          {SEVERITY_LABELS[setting.severity]}
-          {setting.severity === "critical" && " · always pushes, even past the daily cap"}
-          {setting.dailyCap !== null && ` · at most ${setting.dailyCap} a day`}
-        </div>
+        <div className="text-xs text-gray-600">{kindNote(setting)}</div>
         <p className="mt-1 text-sm text-gray-700">{setting.description}</p>
       </div>
-      {/* A row of its own under the description on narrower screens; its three cells take the grid's columns from lg up */}
+      {/* A row of its own under the description on narrower screens; its cells take the grid's columns from lg up */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:contents">
         <label htmlFor={switchId} className="inline-flex items-center gap-2 text-sm lg:pt-1">
           <Checkbox
             id={switchId}
             checked={setting.enabled}
-            onChange={(event) => onChange(setting.kind, { enabled: event.target.checked, priority: setting.priority })}
+            onChange={(event) => onChange(setting.kind, { ...current, enabled: event.target.checked })}
           />
           Push<span className="sr-only">{` ${setting.label}`}</span>
         </label>
@@ -129,14 +136,35 @@ function KindRow({
             id={priorityId}
             value={setting.priority}
             disabled={!setting.enabled}
-            onChange={(event) =>
-              onChange(setting.kind, { enabled: setting.enabled, priority: Number(event.target.value) as PushPriority })
-            }
-            className="max-w-full lg:w-full rounded-md border border-gray-300 bg-white py-1 pl-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:text-gray-400"
+            onChange={(event) => {
+              const priority = Number(event.target.value) as PushPriority;
+              // Only priorities 1 and 2 can be bundled: a louder one goes out now
+              onChange(setting.kind, { ...current, priority, delivery: priority > 2 ? "now" : setting.delivery });
+            }}
+            className={SELECT_CLASSES}
           >
-            {PUSH_PRIORITIES.map((priority) => (
+            {PUSH_PRIORITIES.filter((priority) => priority <= setting.maxPriority).map((priority) => (
               <option key={priority} value={priority}>
                 {PRIORITY_LABELS[priority]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="min-w-0 max-w-full">
+          <label htmlFor={deliveryId} className="sr-only">
+            {`Delivery for ${setting.label}`}
+          </label>
+          <select
+            id={deliveryId}
+            value={setting.delivery}
+            disabled={!setting.enabled || !canBundle}
+            title={canBundle ? undefined : "Only priorities 1 and 2 can be bundled"}
+            onChange={(event) => onChange(setting.kind, { ...current, delivery: event.target.value as PushDelivery })}
+            className={SELECT_CLASSES}
+          >
+            {PUSH_DELIVERIES.map((delivery) => (
+              <option key={delivery} value={delivery}>
+                {DELIVERY_LABELS[delivery]}
               </option>
             ))}
           </select>
@@ -172,7 +200,7 @@ export function NoticePushPage() {
       current && { ...current, kinds: current.kinds.map((kind) => (kind.kind === saved.kind ? saved : kind)) }
     );
 
-  const changeKind = async (kind: string, next: { enabled: boolean; priority: PushPriority }) => {
+  const changeKind = async (kind: string, next: KindChange) => {
     const before = status?.kinds.find((entry) => entry.kind === kind);
     if (!before) return;
     // Shown at once; put back if the save fails
@@ -205,6 +233,7 @@ export function NoticePushPage() {
               <span>Notice</span>
               <span>On</span>
               <span>Priority</span>
+              <span>Delivery</span>
               <span>Setting</span>
             </div>
             <ul>

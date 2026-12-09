@@ -4,43 +4,46 @@ import path from "path";
 import { fileURLToPath } from "url";
 import {
   ALERT_KIND_IDS,
-  ALERT_KINDS,
   isAlertKind,
+  isPublicKind,
   kindDailyCap,
   kindDefault,
-  severityDefault,
+  kindEntry,
+  kindMaxPriority,
 } from "../../../src/alerts/alertKinds.js";
 import { DAILY_PUSH_CAP } from "../../../src/alerts/pushDays.js";
 
 /*
- * The kind catalog: a kind's default comes from its severity unless its entry
- * says otherwise; every kind the public can raise is held to its own cap
- * inside the shared one; and every kind still has a caller, the other
- * direction of the type check that makes every caller name a catalogued kind.
+ * The kind catalog: the owner's defaults (problems on at 4, signs of use on
+ * at 2), the recipe's rules on delivery, every kind the public can raise held
+ * to its own cap inside the shared one and to priority 2 at most, and every
+ * kind still with a caller, the other direction of the type check that makes
+ * every caller name a catalogued kind.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(here, "../../../src");
 const CATALOG = path.join(SRC, "alerts", "alertKinds.ts");
 
-type Entry = { severity: "critical" | "warning" | "info"; defaultEnabled?: boolean; defaultPriority?: number; dailyCap?: number };
-
 describe("push defaults", () => {
-  it("take each kind's severity default unless its entry sets its own", () => {
+  it("start every kind on: problems at 4, signs of use at 2 (the owner's decision of 2026-12-08)", () => {
     for (const kind of ALERT_KIND_IDS) {
-      const entry: Entry = ALERT_KINDS[kind];
-      const base = severityDefault(entry.severity);
-      expect(kindDefault(kind)).toEqual({
-        enabled: entry.defaultEnabled ?? base.enabled,
-        priority: entry.defaultPriority ?? base.priority,
-      });
+      const setting = kindDefault(kind);
+      expect(setting.enabled).toBe(true);
+      expect(setting.priority).toBe(kindEntry(kind).goodNews ? 2 : 4);
     }
   });
 
-  it("start every problem kind on, so a crash or an outage reaches the owner without a setting", () => {
+  it("push problems now, and bundle the signs of use between their early pings and milestones", () => {
     for (const kind of ALERT_KIND_IDS) {
-      const entry: Entry = ALERT_KINDS[kind];
-      if (entry.severity !== "info") expect(kindDefault(kind).enabled).toBe(true);
+      expect(kindDefault(kind).delivery).toBe(kindEntry(kind).goodNews ? "bundled" : "now");
+    }
+  });
+
+  it("never bundle above priority 2", () => {
+    for (const kind of ALERT_KIND_IDS) {
+      const setting = kindDefault(kind);
+      if (setting.delivery === "bundled") expect(setting.priority).toBeLessThanOrEqual(2);
     }
   });
 
@@ -55,11 +58,10 @@ describe("push defaults", () => {
 describe("kinds the public can raise", () => {
   const capped = ALERT_KIND_IDS.filter((kind) => kindDailyCap(kind) !== null);
 
-  it("are the info kinds, each held to its own cap below the shared one, so they can't use up the day", () => {
+  it("are the signs of use, each held to its own cap below the shared one, so they can't use up the day", () => {
     expect(capped.length).toBeGreaterThan(0);
     for (const kind of ALERT_KIND_IDS) {
-      const entry: Entry = ALERT_KINDS[kind];
-      if (entry.severity === "info") expect(kindDailyCap(kind)).not.toBeNull();
+      if (kindEntry(kind).severity === "info") expect(kindDailyCap(kind)).not.toBeNull();
     }
     for (const kind of capped) {
       expect(kindDailyCap(kind)).toBeGreaterThan(0);
@@ -67,6 +69,14 @@ describe("kinds the public can raise", () => {
     }
     // Together they leave room for the problems
     expect(capped.reduce((sum, kind) => sum + kindDailyCap(kind)!, 0)).toBeLessThan(DAILY_PUSH_CAP * 2);
+  });
+
+  it("never push louder than 2, by default or at most", () => {
+    for (const kind of capped) {
+      expect(isPublicKind(kind)).toBe(true);
+      expect(kindMaxPriority(kind)).toBe(2);
+      expect(kindDefault(kind).priority).toBeLessThanOrEqual(2);
+    }
   });
 
   it("has no own cap for an unknown kind", () => {

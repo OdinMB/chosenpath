@@ -1,4 +1,4 @@
-import type { AlertSeverity, PushPriority, TestPushResult } from "core/types/api.js";
+import type { PushPriority, TestPushResult } from "core/types/api.js";
 import { API_CONFIG, isDevelopment } from "server/config.js";
 import { failureReason } from "./failureReason.js";
 
@@ -20,19 +20,24 @@ export const MAX_MESSAGE_BYTES = 4096;
 /** ntfy refuses a longer title with HTTP 400. */
 export const MAX_TITLE_BYTES = 1024;
 
-const TAGS: Record<AlertSeverity, string> = {
-  critical: "rotating_light",
-  warning: "warning",
-  info: "information_source",
-};
+/** The one emoji tag: by loudness, or a party popper for good news. */
+export function ntfyTag(priority: PushPriority, goodNews = false): string {
+  if (goodNews) return "tada";
+  if (priority >= 4) return "rotating_light";
+  if (priority === 3) return "warning";
+  return "information_source";
+}
 
 export interface NtfyPush {
   title: string;
   message: string;
-  severity: AlertSeverity;
   priority: PushPriority;
+  /** A sign of use (an early ping or a milestone): tagged as good news */
+  goodNews?: boolean;
   /** A relative admin path; the Notices page without one */
   link?: string | null;
+  /** The day's bundle: a later publish with the same id replaces the notification on Android and the web app */
+  sequenceId?: string;
 }
 
 export interface PublishOptions {
@@ -85,8 +90,9 @@ export function ntfyBody(push: NtfyPush, topic: string) {
     title: cutToBytes(push.title, MAX_TITLE_BYTES),
     message: cutToBytes(push.message, MAX_MESSAGE_BYTES),
     priority: push.priority,
-    tags: [TAGS[push.severity]],
+    tags: [ntfyTag(push.priority, push.goodNews)],
     click: `${clientOrigin()}${push.link || "/admin/notices"}`,
+    ...(push.sequenceId ? { sequence_id: push.sequenceId } : {}),
   };
 }
 

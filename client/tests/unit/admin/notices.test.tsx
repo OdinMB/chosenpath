@@ -3,6 +3,7 @@ import {
   badgeLabel,
   badgeText,
   capLine,
+  kindNote,
   lastFailureLine,
   linkLabel,
   noticesBadge,
@@ -74,9 +75,19 @@ describe("the Notices pages' words", () => {
     expect(linkLabel("/somewhere/else")).toBe("Go to the page");
   });
 
-  it("state today's pushes against the cap, and say when critical ones went past it", () => {
+  it("state today's pushes against the cap, and say when loud ones went past it", () => {
     expect(capLine({ sent: 12, limit: 50 })).toBe("12 of 50 today (UTC)");
-    expect(capLine({ sent: 52, limit: 50 })).toBe("52 of 50 today (UTC) (critical alerts go past the cap)");
+    expect(capLine({ sent: 52, limit: 50 })).toBe("52 of 50 today (UTC) (alerts at priority 3 and above go past the cap)");
+  });
+
+  it("note under each kind the rules that hold for it", () => {
+    const problem = { severity: "warning" as const, dailyCap: null, maxPriority: 5 as const, earlyPings: null, priority: 4 as const };
+    const signOfUse = { severity: "info" as const, dailyCap: 10, maxPriority: 2 as const, earlyPings: 10, priority: 2 as const };
+
+    expect(kindNote(problem)).toBe("Warning · pushes even past the daily cap");
+    expect(kindNote(signOfUse)).toBe(
+      "Info · at most 10 a day · the public can raise it, so priority 2 at most · the first 10 and each milestone push one by one at priority 2"
+    );
   });
 
   it("state the last failure by its short reason, or that there was none", () => {

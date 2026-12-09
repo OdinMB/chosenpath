@@ -110,22 +110,24 @@ router.get("/admin/notices/push", async (req, res) => {
 const kindSettingSchema = z.object({
   enabled: z.boolean(),
   priority: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
+  delivery: z.enum(["now", "bundled"]),
 });
 
 router.put("/admin/notices/push/kinds/:kind", async (req, res) => {
   const requestId = requestIdOf(req);
   const parsed = kindSettingSchema.safeParse(req.body);
   if (!parsed.success) {
-    sendError(res, "Send enabled (true or false) and a priority from 1 to 5", 400, requestId);
+    sendError(res, "Send enabled (true or false), a priority from 1 to 5 and a delivery (now or bundled)", 400, requestId);
     return;
   }
   try {
-    const saved = await updatePushSetting(req.params.kind, parsed.data);
-    if (!saved) {
-      sendError(res, "Unknown alert kind", 404, requestId);
+    const result = await updatePushSetting(req.params.kind, parsed.data);
+    if ("refused" in result) {
+      if (result.refused === "unknown kind") sendError(res, "Unknown alert kind", 404, requestId);
+      else sendError(res, result.reason, 400, requestId);
       return;
     }
-    sendSuccess<AlertKindPushSetting>(res, saved, requestId);
+    sendSuccess<AlertKindPushSetting>(res, result.saved, requestId);
   } catch (error) {
     failed(res, "Failed to save the push setting", requestId, error);
   }

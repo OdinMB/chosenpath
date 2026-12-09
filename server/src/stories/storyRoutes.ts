@@ -35,7 +35,7 @@ import {
   readReflectionQuestions,
 } from "core/types/index.js";
 import { DEFAULT_SELECTED_DIFFICULTY_MODIFIER, RATE_LIMITS } from "core/config.js";
-import { verifyUser } from "../users/authMiddleware.js";
+import { isAdminUser, verifyUser } from "../users/authMiddleware.js";
 import { v4 as uuidv4 } from "uuid";
 import { storyDbService } from "./StoryDbService.js";
 import { alertSeveralStoriesStarted, severalStoriesCountFrom } from "./severalStoriesAlert.js";
@@ -208,9 +208,9 @@ router.post(
       // failed write) created nothing, so it doesn't count
       if (!created) admitted.refund();
 
-      // The first of several stories started at once tells the owner (severalStoriesAlert.ts)
+      // The first of several stories started at once tells the owner (severalStoriesAlert.ts), unless the owner started them
       const severalStories = severalStoriesCountFrom(body?.severalStoriesCount);
-      if (created && severalStories !== null && req.user) {
+      if (created && severalStories !== null && req.user && !isAdminUser(req.user)) {
         void alertSeveralStoriesStarted(templateId, severalStories);
       }
     } catch (error) {

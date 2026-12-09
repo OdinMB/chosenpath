@@ -19,7 +19,7 @@ import { failureReason } from "./failureReason.js";
 
 const log = Logger.forService("AlertPush");
 
-/** Pushes per UTC day; past it one push says "paused until tomorrow" and the rest are skipped. Critical ones count but always go. */
+/** Pushes per UTC day; past it one push says "paused until tomorrow" and the rest are skipped. Those at priority 3 and above count but always go. */
 export const DAILY_PUSH_CAP = 50;
 const KEEP_DAYS = 30;
 /** The settings page shows a failure this recent. */
@@ -28,15 +28,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What a push asks of the cap. */
 export interface SlotRequest {
-  critical: boolean;
+  /** Priority 3 and above: counts, but always gets a slot */
+  exempt: boolean;
+  /** The alert kind, or "bundle" for the day's bundle */
   kind: string;
 }
 
-function utcDay(now: Date): string {
+/** The cap's day: a UTC date. */
+export function utcDay(now: Date): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** The most pushes of a kind a day grants short of a critical slot: its own cap, else the shared one. */
+/** The most pushes of a kind a day grants below priority 3: its own cap, else the shared one. */
 function kindLimit(kind: string): number {
   return kindDailyCap(kind) ?? DAILY_PUSH_CAP;
 }
@@ -64,20 +67,20 @@ function memoryToday(day: string): MemoryDay {
 }
 
 /** The cap's rule for the memory count; takePushSlot's UPDATE states the same rule in SQL. */
-function admits(today: MemoryDay, { critical, kind }: SlotRequest): boolean {
-  return critical || (today.sent < DAILY_PUSH_CAP && (today.kindSent.get(kind) ?? 0) < kindLimit(kind));
+function admits(today: MemoryDay, { exempt, kind }: SlotRequest): boolean {
+  return exempt || (today.sent < DAILY_PUSH_CAP && (today.kindSent.get(kind) ?? 0) < kindLimit(kind));
 }
 
 /**
  * Takes a slot in today's count for one push: true when the push may go out.
- * A critical push always gets one, even past the cap; a kind with its own cap
+ * A push at priority 3 or above always gets one, even past the cap; a kind with its own cap
  * only while under both; any other push while under the daily cap. A refused
  * push takes nothing. One conditional UPDATE under the row lock, so two
  * processes never both take the last slot, of the day or of a kind.
  */
 export async function takePushSlot(now: Date, request: SlotRequest): Promise<boolean> {
   const day = utcDay(now);
-  const { kind, critical } = request;
+  const { kind, exempt } = request;
   try {
     const db = getDb();
     await db.query("INSERT INTO alert_push_days (day) VALUES ($1) ON CONFLICT (day) DO NOTHING", [day]);
@@ -89,7 +92,7 @@ export async function takePushSlot(now: Date, request: SlotRequest): Promise<boo
          AND ($3::boolean
               OR (sent < $4::int AND COALESCE((kind_sent ->> $2::text)::int, 0) < $5::int))
        RETURNING sent`,
-      [day, kind, critical, DAILY_PUSH_CAP, kindLimit(kind)]
+      [day, kind, exempt, DAILY_PUSH_CAP, kindLimit(kind)]
     );
     await db.query("DELETE FROM alert_push_days WHERE day < $1::date - $2::int", [day, KEEP_DAYS]);
     return taken.rows.length > 0;
@@ -141,7 +144,7 @@ export async function recordPushFailure(reason: string, now: Date): Promise<void
 }
 
 export interface PushDay {
-  /** Pushes sent today; past the cap only by critical ones */
+  /** Pushes sent today; past the cap only by those at priority 3 and above */
   sent: number;
   lastFailure: { at: string; reason: string } | null;
 }

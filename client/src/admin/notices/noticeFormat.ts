@@ -1,7 +1,9 @@
 import type {
+  AlertKindPushSetting,
   AlertPushStatus,
   AlertSeverity,
   OwnerAlert,
+  PushDelivery,
   PushPriority,
   UnseenAlertCount,
 } from "core/types/api";
@@ -57,6 +59,25 @@ export const PRIORITY_LABELS: Record<PushPriority, string> = {
   5: "5 · Urgent (long vibration, pops up)",
 };
 
+export const DELIVERY_LABELS: Record<PushDelivery, string> = {
+  now: "Now, one by one",
+  bundled: "In the day's bundle",
+};
+
+/** The line under a kind's name on the push settings page: its mark, and the rules that hold for it. */
+export function kindNote(
+  setting: Pick<AlertKindPushSetting, "severity" | "dailyCap" | "maxPriority" | "earlyPings" | "priority">
+): string {
+  const parts = [SEVERITY_LABELS[setting.severity]];
+  if (setting.priority >= 3) parts.push("pushes even past the daily cap");
+  if (setting.dailyCap !== null) parts.push(`at most ${setting.dailyCap} a day`);
+  if (setting.maxPriority < 5) parts.push(`the public can raise it, so priority ${setting.maxPriority} at most`);
+  if (setting.earlyPings !== null) {
+    parts.push(`the first ${setting.earlyPings} and each milestone push one by one at priority 2`);
+  }
+  return parts.join(" · ");
+}
+
 /** A time as the page shows it: the browser's local date and time. */
 export function shownTime(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", {
@@ -90,7 +111,7 @@ export function linkLabel(link: string): string {
 
 /** Today's pushes against the cap. */
 export function capLine(cap: AlertPushStatus["cap"]): string {
-  const over = cap.sent > cap.limit ? " (critical alerts go past the cap)" : "";
+  const over = cap.sent > cap.limit ? " (alerts at priority 3 and above go past the cap)" : "";
   return `${cap.sent} of ${cap.limit} today (UTC)${over}`;
 }
 

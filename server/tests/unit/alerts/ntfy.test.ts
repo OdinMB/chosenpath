@@ -23,7 +23,6 @@ const TOKEN = "tk_token-under-test-7xw2";
 const PUSH: NtfyPush = {
   title: "Server crashed",
   message: "uncaughtException: TypeError.",
-  severity: "critical",
   priority: 4,
   link: "/admin/notices",
 };
@@ -78,7 +77,23 @@ describe("cutToBytes", () => {
 });
 
 describe("ntfyBody", () => {
-  it("carries the topic, the cut title and message, the priority, a tag by severity and the click URL", () => {
+  it("tags by loudness, and good news with a party popper", () => {
+    expect([5, 4, 3, 2, 1].map((priority) => ntfyBody({ ...PUSH, priority: priority as 1 }, TOPIC).tags)).toEqual([
+      ["rotating_light"],
+      ["rotating_light"],
+      ["warning"],
+      ["information_source"],
+      ["information_source"],
+    ]);
+    expect(ntfyBody({ ...PUSH, priority: 2, goodNews: true }, TOPIC).tags).toEqual(["tada"]);
+  });
+
+  it("carries a sequence id only for the bundle", () => {
+    expect(ntfyBody(PUSH, TOPIC)).not.toHaveProperty("sequence_id");
+    expect(ntfyBody({ ...PUSH, sequenceId: "chosenpath-2026-12-08" }, TOPIC).sequence_id).toBe("chosenpath-2026-12-08");
+  });
+
+  it("carries the topic, the cut title and message, the priority, a tag by priority and the click URL", () => {
     const body = ntfyBody({ ...PUSH, title: "t".repeat(3000), message: "m".repeat(9000) }, TOPIC);
 
     expect(body.topic).toBe(TOPIC);

@@ -20,6 +20,11 @@ const ROLES = {
 
 type Role = (typeof ROLES)[keyof typeof ROLES];
 
+/** An admin: the owner's own account, left out of the signs of use (.context/owner-alerts.md). */
+export function isAdminUser(user: { roleId?: string } | undefined | null): boolean {
+  return user?.roleId === ROLES.ADMIN;
+}
+
 interface AuthOptions {
   required?: boolean;
   roles?: Role[];
