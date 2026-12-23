@@ -64,8 +64,9 @@ export function ForTherapists() {
               <p className="text-primary-600">
                 One of the existing categories lets people describe a possible
                 future and then live through it as a story. What does daily life
-                look like? What tradeoffs come up? Coaches already use this. It
-                might have therapeutic applications too.
+                look like? What tradeoffs come up? I'd like to find out whether
+                coaches find this useful. It might have therapeutic
+                applications too.
               </p>
             </div>
             <div className="p-4 bg-primary-50 rounded-lg">

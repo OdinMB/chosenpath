@@ -7,6 +7,7 @@ import {
   Footer,
   Carousel,
 } from "../components";
+import { CONTENT_CHECK_ANSWER } from "../data/contentCheckAnswer";
 
 export function ForEducators() {
   const exampleScenarios = [
@@ -50,7 +51,7 @@ export function ForEducators() {
       imageSrc: "/landing/stories-out-of-open-book.jpeg",
       title: "We Learn through Stories",
       description:
-        "Students remember historical motivations by facing the same dilemmas, or even version control for software development by managing the government codebase of the fictional city of Gitopia. Stories stick.",
+        "Students can face the dilemmas people faced in history, or even learn version control for software development by managing the government codebase of the fictional city of Gitopia. Our assumption is that what students live through in a story sticks.",
     },
   ];
 
@@ -138,13 +139,17 @@ export function ForEducators() {
         </>
       ),
     },
+    {
+      question: "Is the content checked?",
+      answer: CONTENT_CHECK_ANSWER,
+    },
   ];
 
   return (
     <div className="max-w-2xl mx-auto p-4 font-lora">
       <LandingHero
         headline="Bring Learning to Life Through Interactive Stories"
-        subheadline="Chosen Path generates interactive stories tailored to your teaching goals. Created for classroom teachers, homeschool families, and professional trainers, it helps learners discover knowledge through experience — making education both effective and enjoyable."
+        subheadline="Chosen Path generates interactive stories tailored to your teaching goals. Created for classroom teachers, homeschool families, and professional trainers, it lets learners discover knowledge through experience. We believe that this can make learning both effective and enjoyable."
         ctaPrimary={{
           text: "Give It a Try",
           link: "/setup?step=3&category=learn-something&players=1&images=true",
@@ -214,8 +219,12 @@ export function ForEducators() {
       <LandingSection title="Ready to Enhance Your Educational Practice?">
         <div className="bg-primary-50 p-8 rounded-lg">
           <p className="text-xl mb-6 text-primary-700">
-            Join educators who are transforming learning through interactive
-            storytelling.
+            We'd like to find out what this brings to learning. Try it with
+            your learners and{" "}
+            <a href="mailto:hello@chosenpath.ai" className="text-link">
+              tell us what happened
+            </a>
+            .
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a

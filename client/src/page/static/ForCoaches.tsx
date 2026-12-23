@@ -34,19 +34,19 @@ export function ForCoaches() {
       imageSrc: "/landing/enter-door.jpeg",
       title: "Coachees Need to Experience, Not Just Discuss",
       description:
-        "Use Chosen Path to let your coachees experience different scenarios — career transitions, relationship changes, relocations — and discover how they truly feel about each path.",
+        "Use Chosen Path to let your coachees experience different scenarios — career transitions, relationship changes, relocations — and see how each path feels to them.",
     },
     {
       imageSrc: "/landing/digging-deep.jpeg",
       title: "You Want Deeper Insights",
       description:
-        "Even deep coaching conversations often miss emotional reactions and overlooked concerns. Chosen Path transforms vague scenarios into fully fleshed-out story worlds, revealing authentic responses and helping you identify blind spots.",
+        "Even deep coaching conversations can miss emotional reactions and overlooked concerns. Chosen Path turns vague scenarios into fully fleshed-out story worlds. We believe that playing one can bring up responses and blind spots worth exploring together.",
     },
     {
       imageSrc: "/landing/protective-bubble.jpeg",
-      title: "You Need Safe Spaces for High-Stakes Decisions",
+      title: "You Want a Trial Run for High-Stakes Decisions",
       description:
-        "Major life changes feel overwhelming because the stakes are so high. Our AI creates low-risk environments where coachees can get a feel for different scenarios.",
+        "Major life changes can feel overwhelming because the stakes are so high. Chosen Path is a way to try a possible future in a story before living it. We'd like to find out whether that helps coachees get a feel for their options.",
     },
   ];
 
@@ -63,16 +63,20 @@ export function ForCoaches() {
       title: "Quick Setup or Custom World Creation",
       description: (
         <>
-          Send your coachee directly to our{" "}
+          Your coachee describes a possible future of their own on our{" "}
           <a
             href="/setup?step=3&category=see-your-future-self&players=1&images=true"
             className="text-link"
           >
             quick setup page
           </a>{" "}
-          for immediate exploration, or <a href="/users/signin" className="text-link">create a custom story World</a> with
-          specific scenarios, challenges, and decision points tailored to their
-          situation.
+          and plays it right away, or{" "}
+          <a href="/users/signin" className="text-link">
+            builds a custom story World
+          </a>{" "}
+          with the scenarios, challenges, and decision points of their
+          situation. They can do it with your help in a session, or on their
+          own as homework.
         </>
       ),
       imageSrc: "/academy/story-engine.jpeg",
@@ -81,7 +85,7 @@ export function ForCoaches() {
       number: 3,
       title: "Debrief and Extract Insights",
       description:
-        "Use the coachee's story experience as rich material for coaching conversations. Explore their emotional reactions, decision patterns, and surprising discoveries to guide real-world planning.",
+        "Your coachee plays the story and brings it to your next session. Use their story experience as rich material for the coaching conversation. Explore their emotional reactions, decision patterns, and surprising discoveries to guide real-world planning.",
       imageSrc: "/landing/treasure-chest.jpeg",
     },
   ];
@@ -90,7 +94,7 @@ export function ForCoaches() {
     {
       question: "How does this differ from traditional coaching exercises?",
       answer:
-        "Traditional coaching relies on hypothetical discussions and visualization exercises. Chosen Path creates immersive, interactive experiences where coachees face realistic challenges and make actual decisions, revealing authentic emotional responses and thought patterns.",
+        "Traditional coaching relies on hypothetical discussions and visualization exercises. Chosen Path creates immersive, interactive experiences where coachees face realistic challenges and make actual decisions. We believe that this can reveal emotional responses and thought patterns that a discussion doesn't.",
     },
     {
       question: "Is this complicated to set up?",
@@ -111,17 +115,33 @@ export function ForCoaches() {
     },
     {
       question: "What about privacy and confidentiality?",
-      answer:
-        "Chosen Path has a data processing agreement with OpenAI, and data is not used for model training. However, Chosen Path does have access to story worlds and played stories.\n\nPlease ensure that no personal information (real names, specific companies, addresses, etc.) is used when creating coaching scenarios. Use fictional details while maintaining the emotional and structural authenticity of the situation.",
+      answer: (
+        <>
+          An OpenAI model in the USA writes the stories. Stories and Worlds are
+          stored on the site, where the operator can open them; write to{" "}
+          <a href="mailto:hello@chosenpath.ai" className="text-link">
+            hello@chosenpath.ai
+          </a>{" "}
+          to have one deleted.
+          {"\n\n"}
+          Please ensure that no personal information (real names, specific
+          companies, addresses, etc.) is used when creating coaching scenarios.
+          Use fictional details while maintaining the emotional and structural
+          authenticity of the situation.
+        </>
+      ),
     },
     {
       question: "Can I customize scenarios for specific coaching goals?",
       answer: (
         <>
-          Absolutely! You can <a href="/users/signin" className="text-link">create tailored story Worlds</a> that focus on your
-          coachee's specific situation — whether that's career transition
-          anxiety, relationship decision-making, or major life changes. Visit
-          our{" "}
+          Absolutely! Your coachee can{" "}
+          <a href="/users/signin" className="text-link">
+            build a tailored story World
+          </a>{" "}
+          around their specific situation — whether that's career transition
+          anxiety, relationship decision-making, or major life changes — on
+          their own or with your help. Visit our{" "}
           <a href="/academy" className="text-link">
             Academy
           </a>{" "}
@@ -139,21 +159,21 @@ export function ForCoaches() {
           </a>
           , open a World, tick "Start several stories at once" and choose how
           many: 2 to 12 copies of the story, all with the same settings and
-          each with its own seat codes. Each participant can explore a story of
-          their own, or small teams of two or three can share one (where the
-          World allows it). Print the seat cards and hand them out:
-          participants scan the QR code or type their code on the home page,
-          with no account needed. Stories started several at once are
-          text-only, without unique images. Since a full story takes about an
-          hour, plan the session around it, then compare the paths people took
-          in the debrief.
+          each with its own seat codes. Everyone plays the same scenario:
+          each participant in a story of their own, or small teams of two or
+          three sharing one (where the World allows it). Print the seat cards
+          and hand them out: participants scan the QR code or type their code
+          on the home page, with no account needed. Stories started several at
+          once are text-only, without unique images. A standard story runs 25
+          turns, and a World can be set much shorter; we haven't timed how
+          long people take. In the debrief, compare the paths people took.
         </>
       ),
     },
     {
       question: "How do I integrate this into my coaching practice?",
       answer:
-        "You can use Chosen Path as 'homework' between sessions — coachees explore scenarios on their own, then bring their experiences to the next coaching call for deeper discussion. Since a full story takes about 1 hour to complete, it's typically not ideal for use during coaching sessions themselves.",
+        "Your coachee builds a story World about a possible future of their own, with you in a session or on their own as 'homework', plays it between sessions, and brings the experience to the next coaching call for discussion. A standard story runs 25 turns, and a World can be set much shorter; we haven't timed how long people take.",
     },
   ];
 
@@ -161,7 +181,7 @@ export function ForCoaches() {
     <div className="max-w-2xl mx-auto p-4 font-lora">
       <LandingHero
         headline="Transform Coaching into Experiential Learning"
-        subheadline="Chosen Path helps coaches create immersive scenarios where clients can safely explore major life decisions, discover authentic emotional responses, and gain deeper self-awareness through AI-powered interactive storytelling."
+        subheadline="With Chosen Path, a client builds an AI-powered interactive story about a possible future of their own, plays it, and brings what happened to the next coaching session. We believe that living through a major life decision as a story can bring up reactions that talking about it doesn't."
         ctaPrimary={{
           text: "Give It a Try",
           link: "/setup?step=3&category=see-your-future-self&players=1&images=true",
@@ -229,8 +249,12 @@ export function ForCoaches() {
       <LandingSection title="Ready to Enhance Your Coaching Practice?">
         <div className="bg-primary-50 p-8 rounded-lg">
           <p className="text-xl mb-6 text-primary-700">
-            Join coaches who are transforming client conversations through
-            experiential learning.
+            We'd like to find out what this brings to coaching. Try it with a
+            client and{" "}
+            <a href="mailto:hello@chosenpath.ai" className="text-link">
+              tell us what happened
+            </a>{" "}
+            (no names or client details, please).
           </p>
           <div className="flex flex-col sm:flex-row gap-4">
             <a

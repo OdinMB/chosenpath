@@ -78,8 +78,14 @@ export function Stewardship() {
                 Commercial License
               </h3>
               <p className="text-sm text-primary-600">
-                Need non-AGPL terms? Contact the maintainer to discuss licensing
-                arrangements.
+                Need non-AGPL terms? Contact the maintainer at{" "}
+                <a
+                  href="mailto:hello@chosenpath.ai"
+                  className="text-primary-600 hover:text-primary-800 underline"
+                >
+                  hello@chosenpath.ai
+                </a>{" "}
+                to discuss licensing arrangements.
               </p>
             </div>
             <div className="p-4 bg-primary-50 rounded-lg">
@@ -194,6 +200,15 @@ export function Stewardship() {
           <div className="p-4 bg-primary-50 rounded-lg">
             <ul className="space-y-2 text-sm text-primary-600">
               <li>
+                <strong>Email:</strong>{" "}
+                <a
+                  href="mailto:hello@chosenpath.ai"
+                  className="text-primary-600 hover:text-primary-800 underline"
+                >
+                  hello@chosenpath.ai
+                </a>
+              </li>
+              <li>
                 <strong>GitHub:</strong>{" "}
                 <a
                   href="https://github.com/OdinMB/chosenpath"
@@ -203,7 +218,7 @@ export function Stewardship() {
                 >
                   OdinMB/chosenpath
                 </a>{" "}
-                — issues, discussions, contributions
+                — issues, contributions
               </li>
               <li>
                 <strong>Website:</strong>{" "}
