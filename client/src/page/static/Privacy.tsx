@@ -41,6 +41,9 @@ export function Privacy() {
             your choices, and anything you write about yourself to{" "}
             <b>OpenAI</b> (USA). OpenAI processes this data on our behalf under
             a data processing agreement and doesn't use it for training.
+            OpenAI keeps it for up to 30 days to detect abuse (longer only where
+            the law requires), and we tell it not to store it for anything
+            else.
           </p>
 
           <div className="my-6">
