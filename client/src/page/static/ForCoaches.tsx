@@ -117,7 +117,9 @@ export function ForCoaches() {
       question: "What about privacy and confidentiality?",
       answer: (
         <>
-          An OpenAI model in the USA writes the stories. Stories and Worlds are
+          An OpenAI model in the USA writes the stories. OpenAI processes this
+          data under a data processing agreement and doesn't use it for
+          training. Stories and Worlds are
           stored on the site, where the operator can open them; write to{" "}
           <a href="mailto:hello@chosenpath.ai" className="text-link">
             hello@chosenpath.ai
