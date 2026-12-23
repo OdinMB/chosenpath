@@ -68,8 +68,14 @@ export function Privacy() {
                 them until they are deleted, and the people who run Chosen Path
                 can read them, for example to fix a problem or to review a World
                 before it goes into the public library. To have a story, a World
-                or your account deleted, write to us at the address at the
-                bottom of this page.
+                or your account deleted, email us at{" "}
+                <a
+                  href="mailto:hello@chosenpath.ai"
+                  className="text-primary-600 hover:text-primary-800 underline"
+                >
+                  hello@chosenpath.ai
+                </a>
+                .
               </p>
             </div>
 
