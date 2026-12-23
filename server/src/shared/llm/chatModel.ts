@@ -174,6 +174,10 @@ export function chatModelFields(options: ChatModelOptions): ChatOpenAIFields {
         };
   return {
     ...shape,
+    // Never a stored completion at OpenAI: the organisation's API call logging
+    // would otherwise keep every prompt (premises, self-descriptions) with no
+    // end date (.context/ai-transparency.md §11).
+    modelKwargs: { ...shape.modelKwargs, store: false },
     maxRetries: options.maxRetries,
     timeout: options.timeoutMs,
     useResponsesApi: false,
