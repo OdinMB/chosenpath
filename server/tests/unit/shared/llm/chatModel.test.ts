@@ -100,6 +100,15 @@ describe("createChatModel wire shape", () => {
     expect(format.json_schema.strict).toBe(true);
   });
 
+  // The organisation's API call logging would otherwise store every call that omits it
+  it.each([
+    [{ model: "gpt-6-luna", reasoningEffort: "low" }],
+    [{ model: "gpt-4.1-mini", temperature: 0.2 }],
+  ] as [TextModelSettings][])("tells OpenAI not to store the call for %j", async (settings) => {
+    const body = await sendOnce(settings);
+    expect(body.store).toBe(false);
+  });
+
   it("passes verbosity through when set", async () => {
     const body = await sendOnce({ model: "gpt-6-luna", reasoningEffort: "low", verbosity: "low" });
     expect(body.verbosity).toBe("low");

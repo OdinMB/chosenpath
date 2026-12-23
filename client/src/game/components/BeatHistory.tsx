@@ -1,4 +1,5 @@
 import { Icons } from "components/ui";
+import { AiLabel } from "shared/components/AiNotice";
 
 interface BeatHistoryProps {
   currentBeatIndex: number;
@@ -52,11 +53,14 @@ export function BeatHistory({
           <div className="w-9 h-9"></div>
         )}
 
-        <span className="text-sm text-primary-600">
-          Beat {normalizedCurrentBeatIndex + 1} of {safeTotalBeats}
-          {pendingBeat &&
-            normalizedCurrentBeatIndex === safeTotalBeats - 1 &&
-            " (Next)"}
+        <span className="flex items-center gap-2 text-sm text-primary-600">
+          <span>
+            Beat {normalizedCurrentBeatIndex + 1} of {safeTotalBeats}
+            {pendingBeat &&
+              normalizedCurrentBeatIndex === safeTotalBeats - 1 &&
+              " (Next)"}
+          </span>
+          <AiLabel />
         </span>
 
         {showNextButton ? (

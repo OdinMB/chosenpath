@@ -6,7 +6,7 @@ import { NextBeatPlaceholder } from "./NextBeatPlaceholder";
 import { useStoryBeatState } from "../hooks/useStoryBeatState";
 import { PlayerInterlude } from "./PlayerInterlude";
 import { LoadingSpinner } from "components/ui";
-import { AiNotice } from "shared/components/AiNotice";
+import { AiLabel, AiNotice } from "shared/components/AiNotice";
 import { useBeatAiNotice } from "../hooks/useBeatAiNotice";
 import { TurnFailedNotice } from "./TurnFailedNotice";
 import { StoryRecap } from "./StoryRecap";
@@ -50,7 +50,8 @@ export function StoryDisplay({
     isRequestPending,
   });
 
-  // The AI notice above the beat on screen: once per session, and at new Threads
+  // The AI sentence above the beat on screen: the kids notice once per session,
+  // and reminders at new Threads. Every beat also carries the short label.
   const aiNotice = useBeatAiNotice(
     storyState?.category,
     beatHistory,
@@ -134,8 +135,11 @@ export function StoryDisplay({
     }
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[70vh]">
-        {aiNotice && (
+        {/* No beat counter yet, so the label sits above the interlude */}
+        {aiNotice ? (
           <AiNotice variant={aiNotice} className="max-w-2xl mt-8 px-4" />
+        ) : (
+          <AiLabel className="mt-8" />
         )}
         <PlayerInterlude
           storyState={storyState}

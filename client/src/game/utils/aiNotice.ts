@@ -2,10 +2,12 @@ import type { Beat, StoryCategory } from "core/types";
 import type { AiNoticeVariant } from "shared/components/AiNotice";
 
 /*
- * Which AI notice sits above the beat on screen (AI Act Art. 50(1)): the
- * session notice (child-friendly in read-with-kids stories) on the first beat
- * a player sees in a session, and a reminder at each new Thread in the
- * emotionally loaded categories. Used by useBeatAiNotice.
+ * Which AI notice sits above the beat on screen (AI Act Art. 50(1)). Every
+ * beat carries the "AI-generated" label next to its beat counter (AiLabel in
+ * BeatHistory), so a sentence above the beat is only for two cases: the
+ * child-friendly notice on the first beat a player sees in a session of a
+ * read-with-kids story, and a reminder at each new Thread in the emotionally
+ * loaded categories. Used by useBeatAiNotice.
  */
 
 /**
@@ -16,11 +18,11 @@ export const THREAD_REMINDER_CATEGORIES: ReadonlySet<StoryCategory> = new Set<
   StoryCategory
 >(["vent-about-reality", "see-your-future-self"]);
 
-/** The notice shown at the start of a session. */
+/** The sentence shown at the start of a session: only read-with-kids stories have one. */
 export function gameAiNoticeVariant(
   category: StoryCategory | undefined
-): "session" | "kids" {
-  return category === "read-with-kids" ? "kids" : "session";
+): "kids" | undefined {
+  return category === "read-with-kids" ? "kids" : undefined;
 }
 
 // Thread beats are titled "[thread title] ([beat in thread]/[beats in thread])"
@@ -72,7 +74,8 @@ export function sessionOpeningBeatIndex(
 /**
  * The notice above the beat on screen, if any. A null index is the story
  * view's first paint, before it has picked a beat: that is the session's
- * start, so it carries the session notice.
+ * start, so it carries the session's notice. A kids notice on the opening
+ * beat stands in for a reminder there (one notice per beat).
  */
 export function beatAiNoticeVariant(
   category: StoryCategory | undefined,
@@ -80,8 +83,12 @@ export function beatAiNoticeVariant(
   displayedBeatIndex: number | null,
   openingBeatIndex: number
 ): AiNoticeVariant | undefined {
-  if (displayedBeatIndex === null || displayedBeatIndex === openingBeatIndex) {
-    return gameAiNoticeVariant(category);
+  const sessionNotice = gameAiNoticeVariant(category);
+  if (displayedBeatIndex === null) {
+    return sessionNotice;
+  }
+  if (sessionNotice && displayedBeatIndex === openingBeatIndex) {
+    return sessionNotice;
   }
   if (displayedBeatIndex >= beatHistory.length) {
     return undefined;

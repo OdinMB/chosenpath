@@ -10,8 +10,8 @@ export function Privacy() {
       <div className="space-y-6">
         <section>
           <p className="mb-4">
-            We only collect and store data on your device that is absolutely
-            necessary to provide our services.
+            We only collect and store the data we need to run Chosen Path. This
+            page lists what that is, where it goes, and who can see it.
           </p>
 
           <p className="mb-4">
@@ -41,6 +41,9 @@ export function Privacy() {
             your choices, and anything you write about yourself to{" "}
             <b>OpenAI</b> (USA). OpenAI processes this data on our behalf under
             a data processing agreement and doesn't use it for training.
+            OpenAI keeps it for up to 30 days to detect abuse (longer only where
+            the law requires), and we tell it not to store it for anything
+            else.
           </p>
 
           <div className="my-6">
@@ -56,6 +59,39 @@ export function Privacy() {
           </h2>
 
           <div className="space-y-4">
+            <div className="p-4 bg-primary-50 rounded-lg">
+              <h3 className="text-md font-montserrat font-bold mb-1">
+                Your Stories and Worlds
+              </h3>
+              <p className="text-sm text-primary-600">
+                The stories you play and the Worlds you build are stored on our
+                server, so that you and your co-players can come back to them.
+                That includes your premise, your choices, anything you write
+                about yourself, and the text and images the AI made. We keep
+                them until they are deleted, and the people who run Chosen Path
+                can read them, for example to fix a problem or to review a World
+                before it goes into the public library. To have a story, a World
+                or your account deleted, email us at{" "}
+                <a
+                  href="mailto:hello@chosenpath.ai"
+                  className="text-primary-600 hover:text-primary-800 underline"
+                >
+                  hello@chosenpath.ai
+                </a>
+                .
+              </p>
+            </div>
+
+            <div className="p-4 bg-primary-50 rounded-lg">
+              <h3 className="text-md font-montserrat font-bold mb-1">
+                Feedback
+              </h3>
+              <p className="text-sm text-primary-600">
+                If you send us feedback, we store what you wrote so we can read
+                it.
+              </p>
+            </div>
+
             <div className="p-4 bg-primary-50 rounded-lg">
               <h3 className="text-md font-montserrat font-bold mb-1">
                 IP Address
@@ -90,7 +126,8 @@ export function Privacy() {
                 Providing your email address is completely optional. We only
                 collect it if you choose to register an account or sign up for
                 our newsletter. You don't need an account to create and play
-                stories.
+                stories. If you sign up for the newsletter, your email address
+                is stored with <b>Mailjet</b>, which sends it for us.
               </p>
             </div>
           </div>
