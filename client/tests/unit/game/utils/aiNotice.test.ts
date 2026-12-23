@@ -10,10 +10,10 @@ import {
 const titled = (...titles: string[]) => titles.map((title) => ({ title }));
 
 describe("gameAiNoticeVariant", () => {
-  it("uses the child-friendly notice for read-with-kids stories only", () => {
+  it("gives only read-with-kids stories a session sentence; the beat label covers the rest", () => {
     expect(gameAiNoticeVariant("read-with-kids")).toBe("kids");
-    expect(gameAiNoticeVariant("vent-about-reality")).toBe("session");
-    expect(gameAiNoticeVariant(undefined)).toBe("session");
+    expect(gameAiNoticeVariant("vent-about-reality")).toBeUndefined();
+    expect(gameAiNoticeVariant(undefined)).toBeUndefined();
   });
 });
 
@@ -41,25 +41,22 @@ describe("beatAiNoticeVariant", () => {
     "The Old Mill (1/2)"
   );
 
-  it("shows the session notice on the session's opening beat and on the first paint", () => {
-    expect(beatAiNoticeVariant("enjoy-fiction", history, 0, 0)).toBe("session");
-    expect(beatAiNoticeVariant("enjoy-fiction", history, 3, 3)).toBe("session");
-    expect(beatAiNoticeVariant("enjoy-fiction", history, null, 3)).toBe(
-      "session"
-    );
+  it("shows no sentence on the session's opening beat or first paint outside kids stories", () => {
+    expect(beatAiNoticeVariant("enjoy-fiction", history, 0, 0)).toBeUndefined();
+    expect(beatAiNoticeVariant("enjoy-fiction", history, 3, 3)).toBeUndefined();
+    expect(beatAiNoticeVariant("enjoy-fiction", history, null, 3)).toBeUndefined();
+    expect(beatAiNoticeVariant("enjoy-fiction", history, 4, 4)).toBeUndefined();
   });
 
-  it("uses the child-friendly session notice in read-with-kids stories", () => {
+  it("shows the child-friendly notice on a kids story's opening beat, first paint and pending opening beat", () => {
     expect(beatAiNoticeVariant("read-with-kids", history, 0, 0)).toBe("kids");
+    expect(beatAiNoticeVariant("read-with-kids", history, null, 3)).toBe("kids");
+    expect(beatAiNoticeVariant("read-with-kids", history, 4, 4)).toBe("kids");
   });
 
-  it("shows the session notice on a pending beat the session opened on", () => {
-    expect(beatAiNoticeVariant("enjoy-fiction", history, 4, 4)).toBe("session");
-  });
-
-  it("prefers the session notice when the opening beat also starts a thread", () => {
+  it("reminds on the opening beat when it starts a thread in vent and future-self stories", () => {
     expect(beatAiNoticeVariant("vent-about-reality", history, 1, 1)).toBe(
-      "session"
+      "reminder"
     );
   });
 
