@@ -1,6 +1,6 @@
 import { TemplateMetadata } from "core/types";
 import { TemplateCard } from "./TemplateCard";
-import { PrimaryButton, Icons } from "components/ui";
+import { PrimaryButton, Icons, Input } from "components/ui";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Modal } from "shared/components/ui";
@@ -12,6 +12,21 @@ import { NewsletterCard } from "./NewsletterCard";
 import { useNavigate, useLoaderData, useRevalidator } from "react-router-dom";
 import { useLibraryBrowser } from "../hooks/useLibraryBrowser";
 import type { LibraryLoaderData } from "../loaders/libraryLoader";
+import {
+  TURNS_BANDS,
+  activeFilterCount,
+  libraryFilterParams,
+  turnsBandById,
+} from "../utils/libraryFilters";
+
+/** A filter chip's look, filled when it is selected */
+function filterChipClass(selected: boolean): string {
+  return `px-1.5 py-0.5 text-xs rounded-md transition-colors ${
+    selected
+      ? "bg-primary-600 text-white"
+      : "bg-primary-50 text-primary-700 hover:bg-primary-100"
+  }`;
+}
 
 // Simple share modal component
 export function ShareFilterModal({
@@ -156,17 +171,25 @@ function LoadedLibrary({
   tagCategories,
   initialTags,
   initialPlayerCount,
+  initialQuery,
+  initialTurns,
 }: LibraryLoaderData) {
   const navigate = useNavigate();
 
   const {
     filteredTemplates,
     showFilters,
+    filters,
     playerCountFilter,
     selectedTags,
+    searchQuery,
+    turnsFilter,
     setPlayerCountFilter,
+    setSearchQuery,
+    setTurnsFilter,
     handleTagToggle,
     clearFilters,
+    clearSearch,
     toggleShowFilters,
     getAvailablePlayerCounts,
     applyFilters,
@@ -174,7 +197,10 @@ function LoadedLibrary({
     templates,
     initialTags,
     initialPlayerCount,
+    initialQuery,
+    initialTurns,
   });
+  const selectedTurnsBand = turnsBandById(turnsFilter);
 
   // Expand filters by default on non-mobile devices
   useEffect(() => {
@@ -204,29 +230,12 @@ function LoadedLibrary({
     applyFilters();
   }, [applyFilters]);
 
-  // Calculate filter indicator and display
-  const activeFilterCount =
-    (playerCountFilter !== null ? 1 : 0) + selectedTags.length;
-  const hasActiveFilters = activeFilterCount > 0;
+  const hasActiveFilters = activeFilterCount(filters) > 0;
 
   // Generate share URL with current filter configuration
   const getShareUrl = () => {
     const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-    const params = new URLSearchParams();
-
-    if (selectedTags.length > 0) {
-      params.set("tags", selectedTags.join(","));
-    }
-
-    if (
-      playerCountFilter !== null &&
-      playerCountFilter !== undefined &&
-      !isNaN(Number(playerCountFilter))
-    ) {
-      params.set("players", playerCountFilter.toString());
-    }
-
-    return `${baseUrl}/library?${params.toString()}`;
+    return `${baseUrl}/library?${libraryFilterParams(filters).toString()}`;
   };
 
   // Handle share button click
@@ -253,6 +262,20 @@ function LoadedLibrary({
       <div className="mb-6">
         {/* Everything now goes in the grey box */}
         <div className="border border-gray-200 rounded-md p-4">
+          <div role="search" className="mb-3">
+            <Input
+              id="library-search"
+              type="search"
+              label="Search Worlds"
+              placeholder="A topic, place or theme, e.g. ethics, Rome, climate"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              enterKeyHint="search"
+              autoComplete="off"
+              className="text-sm"
+            />
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             {/* Integrated Filter button with arrow */}
             <button
@@ -276,6 +299,19 @@ function LoadedLibrary({
                   onClick={() => setPlayerCountFilter(null)}
                   className="ml-1 text-primary-400 hover:text-primary-600"
                   aria-label="Remove player count filter"
+                >
+                  <Icons.Close className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedTurnsBand && (
+              <span className="px-2 py-0.5 text-xs rounded-md bg-primary-50 text-primary-800 border border-primary-200 flex items-center">
+                {selectedTurnsBand.label}
+                <button
+                  onClick={() => setTurnsFilter(null)}
+                  className="ml-1 text-primary-400 hover:text-primary-600"
+                  aria-label="Remove story length filter"
                 >
                   <Icons.Close className="w-3 h-3" />
                 </button>
@@ -314,29 +350,58 @@ function LoadedLibrary({
             <div className="mt-4 pt-4 border-t border-gray-200">
               {/* Two-column layout for Players and Categories */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* First row: Players and Categories */}
-                <div>
-                  <span className="text-sm text-primary-700 mr-2">Players</span>
-                  <div className="inline-flex flex-wrap gap-1">
-                    {getAvailablePlayerCounts().map((count) => (
-                      <button
-                        key={count}
-                        onClick={() =>
-                          setPlayerCountFilter(
-                            count === playerCountFilter ? null : count
-                          )
-                        }
-                        aria-pressed={playerCountFilter === count}
-                        aria-label={`${count} player${count !== 1 ? "s" : ""}`}
-                        className={`px-1.5 py-0.5 text-xs rounded-md transition-colors ${
-                          playerCountFilter === count
-                            ? "bg-primary-600 text-white"
-                            : "bg-primary-50 text-primary-700 hover:bg-primary-100"
-                        }`}
-                      >
-                        {count}
-                      </button>
-                    ))}
+                {/* First row: Players and Story length, then Categories */}
+                <div className="space-y-3">
+                  <div>
+                    <span className="text-sm text-primary-700 mr-2">
+                      Players
+                    </span>
+                    <div className="inline-flex flex-wrap gap-1">
+                      {getAvailablePlayerCounts().map((count) => (
+                        <button
+                          key={count}
+                          onClick={() =>
+                            setPlayerCountFilter(
+                              count === playerCountFilter ? null : count
+                            )
+                          }
+                          aria-pressed={playerCountFilter === count}
+                          aria-label={`${count} player${
+                            count !== 1 ? "s" : ""
+                          }`}
+                          className={filterChipClass(
+                            playerCountFilter === count
+                          )}
+                        >
+                          {count}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div role="group" aria-labelledby="library-story-length">
+                    <span
+                      id="library-story-length"
+                      className="text-sm text-primary-700 mr-2"
+                    >
+                      Story length
+                    </span>
+                    <div className="inline-flex flex-wrap gap-1">
+                      {TURNS_BANDS.map((band) => (
+                        <button
+                          key={band.id}
+                          onClick={() =>
+                            setTurnsFilter(
+                              band.id === turnsFilter ? null : band.id
+                            )
+                          }
+                          aria-pressed={turnsFilter === band.id}
+                          className={filterChipClass(turnsFilter === band.id)}
+                        >
+                          {band.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -353,11 +418,9 @@ function LoadedLibrary({
                             key={tag}
                             onClick={() => handleTagToggle(tag)}
                             aria-pressed={selectedTags.includes(tag)}
-                            className={`px-1.5 py-0.5 text-xs rounded-md transition-colors ${
+                            className={filterChipClass(
                               selectedTags.includes(tag)
-                                ? "bg-primary-600 text-white"
-                                : "bg-primary-50 text-primary-700 hover:bg-primary-100"
-                            }`}
+                            )}
                           >
                             {tag}
                           </button>
@@ -385,11 +448,9 @@ function LoadedLibrary({
                               key={tag}
                               onClick={() => handleTagToggle(tag)}
                               aria-pressed={selectedTags.includes(tag)}
-                              className={`px-1.5 py-0.5 text-xs rounded-md transition-colors ${
+                              className={filterChipClass(
                                 selectedTags.includes(tag)
-                                  ? "bg-primary-600 text-white"
-                                  : "bg-primary-50 text-primary-700 hover:bg-primary-100"
-                              }`}
+                              )}
                             >
                               {tag}
                             </button>
@@ -406,12 +467,20 @@ function LoadedLibrary({
     );
   };
 
+  // One random order per visit, so the cards keep their places while the
+  // filters or the search change
+  const shuffleRank = useMemo(
+    () => new Map(templates.map((template) => [template.id, Math.random()])),
+    [templates]
+  );
+
   // Shuffle the templates and position the create card
   const shuffledAndPositionedItems = useMemo(() => {
     if (!filteredTemplates.length) return [];
 
-    // Create a copy and shuffle the templates
-    const shuffled = [...filteredTemplates].sort(() => Math.random() - 0.5);
+    const shuffled = [...filteredTemplates].sort(
+      (a, b) => (shuffleRank.get(a.id) ?? 0) - (shuffleRank.get(b.id) ?? 0)
+    );
 
     // Create the final arrangement with JSX elements, using a pattern to ensure equal height
     const result = shuffled.map((template) => (
@@ -455,6 +524,7 @@ function LoadedLibrary({
     return result;
   }, [
     filteredTemplates,
+    shuffleRank,
     handleCreateStory,
     handleSelectTemplate,
     openNewsletterModal,
@@ -488,7 +558,12 @@ function LoadedLibrary({
             onCreateStory={handleCreateStory}
             className="h-full"
           />
-          <NoMatchesCard onClearFilters={clearFilters} className="h-full" />
+          <NoMatchesCard
+            onClearFilters={clearFilters}
+            query={searchQuery}
+            onClearSearch={clearSearch}
+            className="h-full"
+          />
           <div className="md:col-span-2">
             <NewsletterCard
               onOpenNewsletter={openNewsletterModal}

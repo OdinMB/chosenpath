@@ -1,64 +1,27 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { TemplateMetadata } from "core/types";
+import {
+  LibraryFilters,
+  TurnsBandId,
+  filterTemplates,
+  libraryFilterParams,
+  tagsInTemplates,
+} from "../utils/libraryFilters";
 
 interface UseLibraryBrowserProps {
   templates: TemplateMetadata[];
   initialTags: string[];
   initialPlayerCount: number | null;
-}
-
-/** Every tag the templates carry, trimmed */
-export function tagsInTemplates(templates: TemplateMetadata[]): Set<string> {
-  const uniqueTags = new Set<string>();
-  templates.forEach((template) => {
-    if (template.tags && Array.isArray(template.tags)) {
-      template.tags.forEach((tag) => {
-        if (typeof tag === "string" && tag.trim()) {
-          uniqueTags.add(tag.trim());
-        }
-      });
-    }
-  });
-  return uniqueTags;
-}
-
-/**
- * The templates that can be played by `players` and carry every one of `tags`.
- * A null player count matches any template; tags no template carries are ignored.
- */
-export function filterTemplates(
-  templates: TemplateMetadata[],
-  players: number | null,
-  tags: string[]
-): TemplateMetadata[] {
-  let result = [...templates];
-
-  if (players !== null) {
-    result = result.filter(
-      (template) =>
-        players >= template.playerCountMin &&
-        players <= template.playerCountMax
-    );
-  }
-
-  const validTags = tagsInTemplates(templates);
-  const validSelectedTags = tags.filter((tag) => validTags.has(tag));
-
-  if (validSelectedTags.length > 0) {
-    result = result.filter(
-      (template) =>
-        template.tags &&
-        validSelectedTags.every((tag) => template.tags.includes(tag))
-    );
-  }
-
-  return result;
+  initialQuery: string;
+  initialTurns: TurnsBandId | null;
 }
 
 export function useLibraryBrowser({
   templates,
   initialTags,
   initialPlayerCount,
+  initialQuery,
+  initialTurns,
 }: UseLibraryBrowserProps) {
   const [filteredTemplates, setFilteredTemplates] =
     useState<TemplateMetadata[]>(templates);
@@ -70,11 +33,7 @@ export function useLibraryBrowser({
     return window.innerWidth >= 768;
   });
 
-  // Get all valid tags from templates
-  const getValidTags = useCallback(
-    () => tagsInTemplates(templates),
-    [templates]
-  );
+  const validTags = useMemo(() => tagsInTemplates(templates), [templates]);
 
   // Get all available player counts from templates
   const getAvailablePlayerCounts = useCallback(() => {
@@ -96,76 +55,39 @@ export function useLibraryBrowser({
   }, [templates]);
 
   // Filter initialTags to only include valid tags that exist in templates
-  const [selectedTags, setSelectedTags] = useState<string[]>(() => {
-    const validTags = getValidTags();
-    return (initialTags || []).filter((tag) => validTags.has(tag));
-  });
+  const [selectedTags, setSelectedTags] = useState<string[]>(() =>
+    (initialTags || []).filter((tag) => validTags.has(tag))
+  );
 
   const [playerCountFilter, setPlayerCountFilter] = useState<number | null>(
     initialPlayerCount
   );
-
-  // Update URL with current filters
-  const updateUrlWithFilters = useCallback(
-    (
-      tags: string[] = selectedTags,
-      players: number | null = playerCountFilter,
-      shouldClearUrl: boolean = false
-    ) => {
-      if (shouldClearUrl) {
-        window.history.replaceState({}, "", window.location.pathname);
-        return;
-      }
-
-      const params = new URLSearchParams();
-      const validTags = getValidTags();
-
-      // Only include tags that actually exist in templates
-      const filteredTags = tags.filter((tag) => validTags.has(tag));
-      if (filteredTags && filteredTags.length > 0) {
-        params.set("tags", filteredTags.join(","));
-      }
-
-      // Only add players parameter if it's a valid number
-      if (
-        players !== null &&
-        players !== undefined &&
-        !isNaN(Number(players))
-      ) {
-        params.set("players", String(players));
-      }
-
-      const newUrl = params.toString()
-        ? `${window.location.pathname}?${params.toString()}`
-        : window.location.pathname;
-
-      window.history.replaceState({}, "", newUrl);
-    },
-    [selectedTags, playerCountFilter, getValidTags]
+  const [searchQuery, setSearchQuery] = useState<string>(initialQuery);
+  const [turnsFilter, setTurnsFilter] = useState<TurnsBandId | null>(
+    initialTurns
   );
 
-  // Apply filters to templates
+  // Only tags that exist in templates count, in the results and in the URL
+  const filters = useMemo<LibraryFilters>(
+    () => ({
+      players: playerCountFilter,
+      tags: selectedTags.filter((tag) => validTags.has(tag)),
+      query: searchQuery,
+      turns: turnsFilter,
+    }),
+    [playerCountFilter, selectedTags, validTags, searchQuery, turnsFilter]
+  );
+
+  // Apply filters to templates and keep the URL in step with them
   const applyFilters = useCallback(() => {
-    setFilteredTemplates(
-      filterTemplates(templates, playerCountFilter, selectedTags)
-    );
+    setFilteredTemplates(filterTemplates(templates, filters));
 
-    // Only tags that exist in templates go into the URL
-    const validTags = getValidTags();
-    const validSelectedTags = selectedTags.filter((tag) => validTags.has(tag));
-
-    if (playerCountFilter !== null || validSelectedTags.length > 0) {
-      updateUrlWithFilters(validSelectedTags);
-    } else {
-      updateUrlWithFilters([], null, true);
-    }
-  }, [
-    templates,
-    playerCountFilter,
-    selectedTags,
-    updateUrlWithFilters,
-    getValidTags,
-  ]);
+    const params = libraryFilterParams(filters).toString();
+    const newUrl = params
+      ? `${window.location.pathname}?${params}`
+      : window.location.pathname;
+    window.history.replaceState({}, "", newUrl);
+  }, [templates, filters]);
 
   // Handle tag toggle
   const handleTagToggle = useCallback((tag: string) => {
@@ -174,12 +96,15 @@ export function useLibraryBrowser({
     );
   }, []);
 
-  // Clear all filters
+  // Clear all filters; the effect that applies them clears the URL
   const clearFilters = useCallback(() => {
     setPlayerCountFilter(null);
     setSelectedTags([]);
-    updateUrlWithFilters([], null, true);
-  }, [updateUrlWithFilters]);
+    setSearchQuery("");
+    setTurnsFilter(null);
+  }, []);
+
+  const clearSearch = useCallback(() => setSearchQuery(""), []);
 
   // Toggle filter visibility
   const toggleShowFilters = useCallback(() => {
@@ -189,11 +114,17 @@ export function useLibraryBrowser({
   return {
     filteredTemplates,
     showFilters,
+    filters,
     playerCountFilter,
     selectedTags,
+    searchQuery,
+    turnsFilter,
     setPlayerCountFilter,
+    setSearchQuery,
+    setTurnsFilter,
     handleTagToggle,
     clearFilters,
+    clearSearch,
     toggleShowFilters,
     getAvailablePlayerCounts,
     applyFilters,
