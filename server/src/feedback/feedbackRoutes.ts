@@ -43,6 +43,9 @@ function alertFeedbackReceived(
   });
 }
 
+const FEEDBACK_UNREADABLE =
+  "We couldn't send your feedback. Please reload the page and try again.";
+
 // Custom validation middleware
 function validateRequest(schema: z.ZodSchema) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -56,14 +59,11 @@ function validateRequest(schema: z.ZodSchema) {
           .map((e) => `${e.path.join(".")}: ${e.message}`)
           .join(", ");
         Logger.Route.error(`Validation error: ${errorMessage}`);
-        return sendError(
-          res,
-          `Invalid request: ${errorMessage}`,
-          400,
-          req.body?.requestId
-        );
+      } else {
+        Logger.Route.error("Feedback could not be read", error);
       }
-      return sendError(res, "Invalid request", 400, req.body?.requestId);
+      // The validator's text names fields the person never sees: it stays in the log
+      return sendError(res, FEEDBACK_UNREADABLE, 400, req.body?.requestId);
     }
   };
 }

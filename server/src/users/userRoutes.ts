@@ -6,6 +6,7 @@ import {
   updatePassword,
   refreshTokenPermissions,
 } from "users/userService.js";
+import { LOGIN_REFUSED_LINE } from "users/authMessages.js";
 import { verifyRegularUser, verifyUser } from "users/authMiddleware.js";
 import { Logger } from "shared/logger.js";
 import {
@@ -181,9 +182,16 @@ router.post("/auth/login", async (req, res) => {
     return sendSuccess(res, { user: result.user }, requestId);
   } catch (error) {
     Logger.Route.warn(`Login failed for email: ${email}`);
-    const errorMessage =
-      error instanceof Error ? error.message : "Authentication failed";
-    return sendUnauthorized(res, errorMessage, requestId);
+    if (error instanceof Error && error.message === LOGIN_REFUSED_LINE) {
+      return sendUnauthorized(res, LOGIN_REFUSED_LINE, requestId);
+    }
+    // Anything else is the server's failure: its text stays in the log
+    Logger.Route.error("Login could not be checked", error);
+    return sendUnauthorized(
+      res,
+      "We couldn't sign you in just now. Please try again in a moment.",
+      requestId
+    );
   }
 });
 
@@ -266,7 +274,12 @@ router.post("/auth/password", verifyRegularUser(), async (req, res) => {
     if (errorMessage.includes("incorrect")) {
       return sendBadRequest(res, errorMessage, requestId);
     }
-    return sendError(res, errorMessage, 500, requestId);
+    return sendError(
+      res,
+      "We couldn't change your password just now. Please try again in a moment.",
+      500,
+      requestId
+    );
   }
 });
 
@@ -307,9 +320,12 @@ router.get(
       return sendSuccess(res, { stories }, requestId);
     } catch (error) {
       Logger.Route.error("Failed to get user story feed", error);
-      const errorMessage =
-        error instanceof Error ? error.message : "Failed to get story feed";
-      return sendError(res, errorMessage, 500, requestId);
+      return sendError(
+        res,
+        "We couldn't load your stories just now. Please try again in a moment.",
+        500,
+        requestId
+      );
     }
   }
 );
@@ -381,8 +397,13 @@ router.post("/users/stories/link", verifyUser(), async (req, res) => {
     if (errorMessage === "Story code is already linked to another account") {
       return sendBadRequest(res, errorMessage, requestId);
     }
-    
-    return sendError(res, errorMessage, 500, requestId);
+
+    return sendError(
+      res,
+      "We couldn't add this story to your account just now. Please try again in a moment.",
+      500,
+      requestId
+    );
   }
 });
 

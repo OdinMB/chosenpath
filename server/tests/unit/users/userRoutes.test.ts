@@ -19,20 +19,24 @@ const authenticateUser =
 jest.unstable_mockModule("../../../src/shared/db.js", () => ({
   getDb: () => ({ query: jest.fn(async () => ({ rows: [] })) }),
 }));
+const updatePassword = jest.fn<(userId: string, current: string, next: string) => Promise<void>>();
+const getStoryFeed = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
+const getStoryPlayerByCode = jest.fn<(code: string) => Promise<unknown>>();
+const assignUserToPlayerSlot = jest.fn<(...args: unknown[]) => Promise<void>>();
 jest.unstable_mockModule("../../../src/users/userService.js", () => ({
   createUser,
   authenticateUser,
   logoutUser: jest.fn(),
-  updatePassword: jest.fn(),
+  updatePassword,
   refreshTokenPermissions: jest.fn(),
   verifyToken: jest.fn(),
 }));
 jest.unstable_mockModule("../../../src/stories/userStoryService.js", () => ({
-  getStoryFeed: jest.fn(),
-  getStoryPlayerByCode: jest.fn(),
+  getStoryFeed,
+  getStoryPlayerByCode,
 }));
 jest.unstable_mockModule("../../../src/stories/StoryDbService.js", () => ({
-  storyDbService: { assignUserToPlayerSlot: jest.fn() },
+  storyDbService: { assignUserToPlayerSlot },
 }));
 const notify = jest.fn<(input: { kind: string; title: string; message: string }) => Promise<void>>();
 jest.unstable_mockModule("../../../src/alerts/notify.js", () => ({ notify }));
@@ -200,5 +204,92 @@ describe("POST /auth/login", () => {
     expect(checkRateLimit(addressKey(request.address), "login").requestsRemaining).toBe(
       RATE_LIMITS.login.maxRequests
     );
+  });
+
+  it("says a wrong email or password as it is", async () => {
+    authenticateUser.mockRejectedValue(new Error("Invalid email or password"));
+
+    const sent = await call(handlerOf("/auth/login"), fromNewAddress(LOGIN));
+
+    expect(sent.body.errorMessage).toBe("Invalid email or password");
+  });
+});
+
+/*
+ * A request that fails on the server is answered in plain words: the error's
+ * own text (a database's, a library's) stays in the server's logs.
+ */
+describe("A user request that fails on the server", () => {
+  const RAW = "connect ECONNREFUSED 127.0.0.1:5432";
+  const user = { id: "user-1" } as Request["user"];
+
+  afterEach(() => {
+    updatePassword.mockReset();
+    getStoryFeed.mockReset();
+    getStoryPlayerByCode.mockReset();
+    assignUserToPlayerSlot.mockReset();
+  });
+
+  /** The answer's message, checked to be in plain words. */
+  function plainMessageOf(sent: Sent): string {
+    const message = String(sent.body.errorMessage);
+    expect(message).not.toContain("ECONNREFUSED");
+    expect(message.length).toBeGreaterThan(0);
+    return message;
+  }
+
+  it("at login: says the sign-in couldn't happen, not that the password was wrong", async () => {
+    authenticateUser.mockRejectedValue(new Error(RAW));
+
+    const message = plainMessageOf(await call(handlerOf("/auth/login"), fromNewAddress(LOGIN)));
+    expect(message).not.toMatch(/password/i);
+  });
+
+  it("changing a password: says it couldn't be changed", async () => {
+    updatePassword.mockRejectedValue(new Error(RAW));
+
+    const sent = await call(handlerOf("/auth/password"), {
+      body: { currentPassword: "Old-pass-1!", newPassword: "New-pass-1!" },
+      user,
+    });
+    expect(sent.statusCode).toBe(500);
+    plainMessageOf(sent);
+  });
+
+  it("changing a password: still says a wrong current password as it is", async () => {
+    updatePassword.mockRejectedValue(new Error("Current password is incorrect"));
+
+    const sent = await call(handlerOf("/auth/password"), {
+      body: { currentPassword: "Old-pass-1!", newPassword: "New-pass-1!" },
+      user,
+    });
+    expect(sent.statusCode).toBe(400);
+    expect(sent.body.errorMessage).toBe("Current password is incorrect");
+  });
+
+  it("loading the story list: says the stories couldn't be loaded", async () => {
+    getStoryFeed.mockRejectedValue(new Error(RAW));
+
+    const sent = await call(handlerOf("/users/stories/feed"), { query: {}, user });
+    expect(sent.statusCode).toBe(500);
+    plainMessageOf(sent);
+  });
+
+  it("linking a story code: says it couldn't be linked", async () => {
+    getStoryPlayerByCode.mockResolvedValue({ storyId: "story-1", playerSlot: "player1" });
+    assignUserToPlayerSlot.mockRejectedValue(new Error(RAW));
+
+    const sent = await call(handlerOf("/users/stories/link"), { body: { code: "ABC123" }, user });
+    expect(sent.statusCode).toBe(500);
+    plainMessageOf(sent);
+  });
+
+  it("linking a story code: still says a code linked to another account as it is", async () => {
+    getStoryPlayerByCode.mockResolvedValue({ storyId: "story-1", playerSlot: "player1" });
+    assignUserToPlayerSlot.mockRejectedValue(new Error("Story code is already linked to another account"));
+
+    const sent = await call(handlerOf("/users/stories/link"), { body: { code: "ABC123" }, user });
+    expect(sent.statusCode).toBe(400);
+    expect(sent.body.errorMessage).toBe("Story code is already linked to another account");
   });
 });

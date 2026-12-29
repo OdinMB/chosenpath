@@ -55,4 +55,11 @@ describe("StoryLoadFailed", () => {
     buttons[1]!.onClick();
     expect(onGoHome).toHaveBeenCalledTimes(1);
   });
+
+  it("offers only the way home when trying again can't help", () => {
+    const refused = { ...notice, offersTryAgain: false };
+    const buttons = buttonsOf(StoryLoadFailed({ notice: refused, onTryAgain: jest.fn(), onGoHome: jest.fn() }));
+
+    expect(buttons.map((button) => button.label)).toEqual(["Back to home"]);
+  });
 });

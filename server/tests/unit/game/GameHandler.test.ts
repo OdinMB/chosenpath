@@ -209,6 +209,79 @@ describe("GameHandler: a player's own choice or character selection the queue re
 });
 
 /*
+ * A choice or character pick the handler refuses before queuing it: the
+ * player is told why in their own terms, and the refusal's technical detail
+ * stays in the logs. A refusal's rejection carries the same line, which
+ * websocket.ts sends back as the response's errorMessage.
+ */
+const lines = await import("../../../src/game/playerErrors.js");
+const { playerMessageOf } = lines;
+
+describe("GameHandler: a player's own choice or character selection refused before the queue", () => {
+  /** What the player is told by the error event; a refusal's rejection must carry the same line. */
+  async function toldFor(send: (socket: FakeSocket) => Promise<void>): Promise<string> {
+    const [chooser] = sockets;
+    chooser!.emit.mockClear();
+    let rejection: unknown;
+    await send(chooser!).catch((error: unknown) => {
+      rejection = error;
+    });
+    const [[event, payload]] = chooser!.emit.mock.calls as [string, { error: string }][];
+    expect(event).toBe("error");
+    expect(rejection).toBeInstanceOf(Error);
+    if (rejection instanceof lines.PlayerFacingError) {
+      expect(playerMessageOf(rejection, "fallback")).toBe(payload.error);
+    }
+    return payload.error;
+  }
+  const choose = (socket: FakeSocket) => handler.makeChoice(socket as never, 0);
+  const pick = (identityIndex = 0, backgroundIndex = 0) => (socket: FakeSocket) =>
+    handler.selectCharacter(socket as never, identityIndex, backgroundIndex);
+  const storyWith = (overrides: Record<string, unknown>) => ({ ...ownStory, ...overrides });
+
+  beforeEach(queuesOwnOperation);
+
+  it("asks a player whose connection the game no longer knows to reload", async () => {
+    getPlayerBySocket.mockReturnValue(undefined);
+    expect(await toldFor(choose)).toBe(lines.RELOAD_TO_REJOIN_LINE);
+    expect(await toldFor(pick())).toBe(lines.RELOAD_TO_REJOIN_LINE);
+  });
+
+  it("asks a player to reload when their story can't be found", async () => {
+    getStory.mockResolvedValue(null);
+    expect(await toldFor(choose)).toBe(lines.STORY_MISSING_LINE);
+  });
+
+  it("tells a player whose choice for the turn is already in", async () => {
+    getStory.mockResolvedValue(storyWith({ getPlayer: () => ({ beatHistory: [{ choice: 1 }] }) }));
+    expect(await toldFor(choose)).toBe(lines.ALREADY_CHOSEN_LINE);
+  });
+
+  it("tells a player that an ended story has no choices left", async () => {
+    getStory.mockResolvedValue(storyWith({ getCurrentBeatType: () => "ending" }));
+    expect(await toldFor(choose)).toBe(lines.STORY_ENDED_LINE);
+  });
+
+  it("tells a player when characters can no longer be picked", async () => {
+    getStory.mockResolvedValue(
+      storyWith({ getState: () => ({ ...ownStory.getState(), characterSelectionCompleted: true }) })
+    );
+    expect(await toldFor(pick())).toBe(lines.CHARACTERS_CLOSED_LINE);
+  });
+
+  it("asks a player to pick again when their pick names no offered option", async () => {
+    expect(await toldFor(pick(5, 0))).toBe(lines.CHARACTER_OPTION_GONE_LINE);
+    expect(await toldFor(pick(0, -1))).toBe(lines.CHARACTER_OPTION_GONE_LINE);
+  });
+
+  it("answers a server failure with the request's friendly line, never the error's own text", async () => {
+    getStory.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
+    expect(await toldFor(choose)).toBe(lines.CHOICE_FAILED_LINE);
+    expect(await toldFor(pick())).toBe(lines.CHARACTER_FAILED_LINE);
+  });
+});
+
+/*
  * A player whose turn failed presses "Try again" (retry_turn). The stored
  * story says whether a turn is missing: every player has chosen (or, before
  * the first turn, picked a character) and no newer turn is stored. Only then,

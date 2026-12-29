@@ -9,7 +9,15 @@ import {
   ClientStoryState,
   RateLimitInfo,
 } from "core/types/index.js";
-import { connectionManager } from "./ConnectionManager.js";
+import { CODE_NAMES_NO_STORY, connectionManager } from "./ConnectionManager.js";
+import {
+  CHARACTER_FAILED_LINE,
+  CHOICE_FAILED_LINE,
+  CODE_REFUSED,
+  EXIT_FAILED_LINE,
+  playerMessageOf,
+  STORY_UNAVAILABLE,
+} from "./playerErrors.js";
 import {
   RateLimitedAction,
   SOCKET_CONFIG,
@@ -242,7 +250,6 @@ export class GameWebSocketServer {
         Logger.Websocket.error("[WebSocket] Socket error:", error);
         socket.emit("error", {
           error: "Connection error",
-          details: error instanceof Error ? error.message : String(error),
         });
       });
 
@@ -308,10 +315,7 @@ export class GameWebSocketServer {
               status: ResponseStatus.ERROR,
               requestId: data.requestId || crypto.randomUUID(),
               timestamp: Date.now(),
-              errorMessage:
-                error instanceof Error
-                  ? error.message
-                  : "Failed to select character",
+              errorMessage: playerMessageOf(error, CHARACTER_FAILED_LINE),
             });
           }
         }
@@ -394,17 +398,20 @@ export class GameWebSocketServer {
                 );
               }
             } else {
-              // Send error response
+              // Only a code that names no story is refused as such; a story that couldn't be opened blames no one's code
               Logger.Websocket.error(
                 "[WebSocket] verify_code_response with error:",
-                "Invalid code"
+                result.error
               );
               socket.emit("response", {
                 type: "verify_code_response",
                 status: ResponseStatus.ERROR,
                 requestId: data.requestId || crypto.randomUUID(),
                 timestamp: Date.now(),
-                errorMessage: "Invalid code",
+                errorMessage:
+                  result.error === CODE_NAMES_NO_STORY
+                    ? CODE_REFUSED
+                    : STORY_UNAVAILABLE,
               } as ErrorResponse);
             }
           } catch (error) {
@@ -414,10 +421,7 @@ export class GameWebSocketServer {
               status: ResponseStatus.ERROR,
               requestId: data.requestId || crypto.randomUUID(),
               timestamp: Date.now(),
-              errorMessage:
-                error instanceof Error
-                  ? error.message
-                  : "Failed to verify code",
+              errorMessage: STORY_UNAVAILABLE,
             } as ErrorResponse);
           }
         }
@@ -441,8 +445,7 @@ export class GameWebSocketServer {
             status: ResponseStatus.ERROR,
             requestId: data.requestId || crypto.randomUUID(),
             timestamp: Date.now(),
-            errorMessage:
-              error instanceof Error ? error.message : "Failed to exit story",
+            errorMessage: EXIT_FAILED_LINE,
           });
         }
       });
@@ -474,10 +477,7 @@ export class GameWebSocketServer {
               status: ResponseStatus.ERROR,
               requestId: data.requestId || crypto.randomUUID(),
               timestamp: Date.now(),
-              errorMessage:
-                error instanceof Error
-                  ? error.message
-                  : "Failed to make choice",
+              errorMessage: playerMessageOf(error, CHOICE_FAILED_LINE),
             });
           }
         }

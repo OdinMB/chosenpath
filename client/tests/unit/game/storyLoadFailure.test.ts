@@ -23,14 +23,14 @@ function limit(timeRemaining: number): RateLimitInfo {
 }
 
 describe("loadFailureFrom: a server error while no story is on screen", () => {
-  it("is a refusal when the code check found no story it could open", () => {
+  it("is a refusal when the code names no story", () => {
     expect(loadFailureFrom(serverError(CODE_REFUSED), false)).toEqual({ kind: "refused" });
   });
 
-  it("is a story that couldn't be opened when the code check itself failed", () => {
-    expect(loadFailureFrom(serverError("Failed to verify code"), false)).toEqual({
-      kind: "unavailable",
-    });
+  it("is a story that couldn't be opened when the code names one the server couldn't open, or the check itself failed", () => {
+    for (const error of ["Story unavailable", "Failed to verify code"]) {
+      expect(loadFailureFrom(serverError(error), false)).toEqual({ kind: "unavailable" });
+    }
   });
 
   it("is nothing once a story is on screen: the game shows its own failures", () => {
@@ -88,15 +88,24 @@ describe("describeLoadFailure: what the player is told", () => {
   const noAnswer = describeLoadFailure({ kind: "noAnswer" });
   const rateLimited = describeLoadFailure({ kind: "rateLimited", timeRemaining: 30_000 });
 
-  it("says the story couldn't be opened, whatever kept it shut", () => {
-    for (const notice of [refused, unavailable, noAnswer]) {
+  it("says the story couldn't be opened when the server or the connection kept it shut", () => {
+    for (const notice of [unavailable, noAnswer]) {
       expect(notice.title).toBe("We couldn't open this story");
     }
   });
 
-  it("names no cause for a refusal, since it may be the code or the server: the code is only for checking", () => {
-    expect(refused.message).toMatch(/code/i);
-    expect(refused.message).not.toMatch(/our side|doesn't match|wrong|invalid/i);
+  it("says a refused code matches no story, and asks to check it with whoever gave it, without asking to retry", () => {
+    expect(refused.title).not.toBe(unavailable.title);
+    expect(`${refused.title} ${refused.message}`).toMatch(/doesn't match any story/i);
+    expect(refused.message).toMatch(/whoever gave it to you/i);
+    expect(`${refused.title} ${refused.message}`).not.toMatch(/try again|in a moment|our side|invalid|wrong/i);
+    expect(refused.offersTryAgain).toBe(false);
+  });
+
+  it("offers to try again whenever the failure may pass", () => {
+    for (const notice of [unavailable, noAnswer, rateLimited]) {
+      expect(notice.offersTryAgain).not.toBe(false);
+    }
   });
 
   it("points at the code only for a refusal, and at no one's connection when nothing answers", () => {
@@ -112,6 +121,7 @@ describe("describeLoadFailure: what the player is told", () => {
 
   it("keeps a rate limit distinct, with how long to wait", () => {
     expect(rateLimited.title).not.toBe(refused.title);
+    expect(rateLimited.title).not.toBe(unavailable.title);
     expect(rateLimited.message).toContain("about a minute");
   });
 

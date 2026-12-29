@@ -11,6 +11,18 @@ import type {
   StateUpdateNotification,
 } from "core/types/websocket.js";
 import { Logger } from "shared/logger.js";
+import {
+  ALREADY_CHOSEN_LINE,
+  CHARACTER_FAILED_LINE,
+  CHARACTER_OPTION_GONE_LINE,
+  CHARACTERS_CLOSED_LINE,
+  CHOICE_FAILED_LINE,
+  PlayerFacingError,
+  playerMessageOf,
+  RELOAD_TO_REJOIN_LINE,
+  STORY_ENDED_LINE,
+  STORY_MISSING_LINE,
+} from "./playerErrors.js";
 
 /** What the players are told when a turn fails for good; the client shows it with a "Try again" (TurnFailedNotice). */
 export const TURN_FAILED_LINE = "Unable to continue the story. Please try again.";
@@ -131,12 +143,10 @@ export class GameHandler {
           "Unable to create your story. Please try again with a different prompt.";
         break;
       case "recordChoice":
-        userFriendlyMessage =
-          "Unable to process your choice. Please try again.";
+        userFriendlyMessage = CHOICE_FAILED_LINE;
         break;
       case "recordCharacterSelection":
-        userFriendlyMessage =
-          "Unable to save your character choice. Please try again.";
+        userFriendlyMessage = CHARACTER_FAILED_LINE;
         break;
       case "moveStoryForward":
         userFriendlyMessage = TURN_FAILED_LINE;
@@ -144,7 +154,7 @@ export class GameHandler {
       // Image outcomes (attachImageToStory, recordImageFailure) never fail
       // the queue: their handler logs errors instead of rethrowing them.
       default:
-        userFriendlyMessage = `Something went wrong with operation ${event.operationType}. Please try again.`;
+        userFriendlyMessage = "Something went wrong on our side. Please try again.";
     }
 
     // Find the socket associated with this operation or game
@@ -168,7 +178,7 @@ export class GameHandler {
       // Reject the pending operation with the friendly line: makeChoice and selectCharacter
       // send its message on to the client (and websocket.ts as the response's errorMessage),
       // and the error's own text can name the server's paths or model-written ids (logged above)
-      reject(new Error(userFriendlyMessage));
+      reject(new PlayerFacingError(userFriendlyMessage));
       this.pendingOperations.delete(event.operationId);
     } else if (event.gameId) {
       // If we don't have the operation but we do have the gameId, try to notify all sockets in the game
@@ -222,13 +232,13 @@ export class GameHandler {
     try {
       const playerInfo = connectionManager.getPlayerBySocket(socket.id);
       if (!playerInfo) {
-        throw new Error("Player not found");
+        throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Player not found");
       }
 
       // Get current story
       const story = await this.storyRepository.getStory(playerInfo.storyId);
       if (!story) {
-        throw new Error("Story not found");
+        throw new PlayerFacingError(STORY_MISSING_LINE, "Story not found");
       }
 
       // Validate player state and choice
@@ -265,8 +275,7 @@ export class GameHandler {
     } catch (error) {
       Logger.Websocket.error("[GameHandler] Error processing choice:", error);
       socket.emit("error", {
-        error:
-          error instanceof Error ? error.message : "Failed to process choice",
+        error: playerMessageOf(error, CHOICE_FAILED_LINE),
       });
       throw error; // Re-throw to allow caller to handle
     }
@@ -284,13 +293,13 @@ export class GameHandler {
     try {
       const playerInfo = connectionManager.getPlayerBySocket(socket.id);
       if (!playerInfo) {
-        throw new Error("Player not found");
+        throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Player not found");
       }
 
       // Get current story
       const story = await this.storyRepository.getStory(playerInfo.storyId);
       if (!story) {
-        throw new Error("Story not found");
+        throw new PlayerFacingError(STORY_MISSING_LINE, "Story not found");
       }
 
       // Validate character selection
@@ -338,10 +347,7 @@ export class GameHandler {
         error
       );
       socket.emit("error", {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to process character selection",
+        error: playerMessageOf(error, CHARACTER_FAILED_LINE),
       });
       throw error; // Re-throw to allow caller to handle
     }
@@ -452,7 +458,7 @@ export class GameHandler {
     // Ensure player's socket is still valid
     const playerInfo = connectionManager.getPlayerBySocket(socketId);
     if (!playerInfo) {
-      throw new Error("Player not found");
+      throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Player not found");
     }
 
     const activeSockets = connectionManager.getActiveSockets(
@@ -460,37 +466,37 @@ export class GameHandler {
       playerSlot
     );
     if (!activeSockets.has(socketId)) {
-      throw new Error("Socket connection needs refresh");
+      throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Socket connection needs refresh");
     }
 
     // Check if character selection is available
     if (!story.getState().characterSelectionOptions) {
-      throw new Error("Character selection not available");
+      throw new PlayerFacingError(CHARACTERS_CLOSED_LINE, "Character selection not available");
     }
 
     // Check if player has already selected a character
     if (story.getState().characterSelectionCompleted) {
-      throw new Error("Character selection already completed");
+      throw new PlayerFacingError(CHARACTERS_CLOSED_LINE, "Character selection already completed");
     }
 
     // Validate indices
     const options = story.getState().characterSelectionOptions[playerSlot];
     if (!options) {
-      throw new Error("No character options found for player");
+      throw new PlayerFacingError(CHARACTERS_CLOSED_LINE, "No character options found for player");
     }
 
     if (
       identityIndex < 0 ||
       identityIndex >= options.possibleCharacterIdentities.length
     ) {
-      throw new Error("Invalid identity index");
+      throw new PlayerFacingError(CHARACTER_OPTION_GONE_LINE, "Invalid identity index");
     }
 
     if (
       backgroundIndex < 0 ||
       backgroundIndex >= options.possibleCharacterBackgrounds.length
     ) {
-      throw new Error("Invalid background index");
+      throw new PlayerFacingError(CHARACTER_OPTION_GONE_LINE, "Invalid background index");
     }
   }
 
@@ -501,7 +507,7 @@ export class GameHandler {
   ): void {
     const playerInfo = connectionManager.getPlayerBySocket(socketId);
     if (!playerInfo) {
-      throw new Error("Player not found");
+      throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Player not found");
     }
 
     // Ensure player's socket is still valid
@@ -510,7 +516,7 @@ export class GameHandler {
       playerSlot
     );
     if (!activeSockets.has(socketId)) {
-      throw new Error("Socket connection needs refresh");
+      throw new PlayerFacingError(RELOAD_TO_REJOIN_LINE, "Socket connection needs refresh");
     }
 
     const player = story.getPlayer(playerSlot);
@@ -524,11 +530,11 @@ export class GameHandler {
     }
 
     if (story.getCurrentBeatType() === "ending") {
-      throw new Error("Ending beats don't allow choices");
+      throw new PlayerFacingError(STORY_ENDED_LINE, "Ending beats don't allow choices");
     }
 
     if (currentBeat.choice !== -1) {
-      throw new Error("Choice already made for this turn");
+      throw new PlayerFacingError(ALREADY_CHOSEN_LINE, "Choice already made for this turn");
     }
   }
 

@@ -45,6 +45,7 @@ await mockModule("../../../src/stories/StoryRepository.js", () => ({
 }));
 await mockModule("../../../src/game/ConnectionManager.js", () => ({
   __esModule: true,
+  CODE_NAMES_NO_STORY: "Invalid code",
   connectionManager: {
     setIo: () => undefined,
     cleanupInactiveSessions: () => undefined,
@@ -61,6 +62,7 @@ await mockModule("../../../src/stories/storyOrigins.js", () => ({
 
 const { GameHandler } = await import("../../../src/game/GameHandler.js");
 const { GameWebSocketServer } = await import("../../../src/game/websocket.js");
+const { RELOAD_TO_REJOIN_LINE } = await import("../../../src/game/playerErrors.js");
 
 /** A player's connection: what the client sends, and what it receives, in order. */
 class PlayerConnection {
@@ -187,7 +189,7 @@ describe.each(requests)("What the client receives for $event", ({ event, data, o
     ]);
   });
 
-  it("a request refused before it is queued: an error, then an error response under the client's id", async () => {
+  it("a request refused before it is queued: an error, then an error response under the client's id, both in the player's terms", async () => {
     getPlayerBySocket.mockReturnValue(undefined);
 
     player.send(event, data);
@@ -195,8 +197,20 @@ describe.each(requests)("What the client receives for $event", ({ event, data, o
 
     expect(addOperation).not.toHaveBeenCalled();
     expect(player.received()).toEqual([
-      ["error", { error: "Player not found" }],
-      ["response", { type: response, status: "error", requestId: "req-1", timestamp: expect.any(Number), errorMessage: "Player not found" }],
+      ["error", { error: RELOAD_TO_REJOIN_LINE }],
+      ["response", { type: response, status: "error", requestId: "req-1", timestamp: expect.any(Number), errorMessage: RELOAD_TO_REJOIN_LINE }],
+    ]);
+  });
+
+  it("a request that fails on the server before it is queued: the friendly line, never the error's own text", async () => {
+    getStory.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:5432"));
+
+    player.send(event, data);
+    await settled();
+
+    expect(player.received()).toEqual([
+      ["error", { error: friendly }],
+      ["response", { type: response, status: "error", requestId: "req-1", timestamp: expect.any(Number), errorMessage: friendly }],
     ]);
   });
 });

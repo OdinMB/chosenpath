@@ -2,16 +2,15 @@ import type { GameErrorNotification, RateLimitInfo } from "core/types";
 
 /*
  * The game page when it can't open the story it was sent to (StoryLoadFailed),
- * shown instead of the spinner. The server answers a code check that finds no
- * story it can open with one line, whether the code names no story or its
- * story can't be loaded, so that refusal names no cause. A page that hears
- * nothing in time says so too, and a code check turned away by the address's
- * limit says how long to wait.
+ * shown instead of the spinner. The server refuses a code that names no story
+ * with one line, and answers a story it couldn't open with another, so only a
+ * refusal points at the code. A page that hears nothing in time says so too,
+ * and a code check turned away by the address's limit says how long to wait.
  */
 
 /**
- * The server's line when a code check finds no story it can open.
- * NOTE: This must match the verify_code handler in server/src/game/websocket.ts;
+ * The server's line when the code names no story.
+ * NOTE: This must match CODE_REFUSED in server/src/game/playerErrors.ts;
  * any other line reads as a server failure, which blames no one's code.
  */
 export const CODE_REFUSED = "Invalid code";
@@ -21,9 +20,9 @@ export const STORY_LOAD_TIMEOUT_MS = 20_000;
 
 /** Why the game page couldn't open its story */
 export type StoryLoadFailure =
-  /** The code check found no story it could open: a code that names none, or a story that can't be loaded */
+  /** The code names no story */
   | { kind: "refused" }
-  /** The code check itself failed */
+  /** The code's story couldn't be opened, or the code check itself failed */
   | { kind: "unavailable" }
   /** Nothing answered in time */
   | { kind: "noAnswer" }
@@ -34,6 +33,8 @@ export type StoryLoadFailure =
 export interface LoadFailureNotice {
   title: string;
   message: string;
+  /** False when trying again can't help (a code that names no story); offered otherwise */
+  offersTryAgain?: boolean;
 }
 
 const CODE_CHECK = "verify_code";
@@ -82,9 +83,10 @@ export function describeLoadFailure(
   switch (failure.kind) {
     case "refused":
       return {
-        title: COULD_NOT_OPEN,
+        title: "This code doesn't match any story",
         message:
-          "Check that the code matches the one you were given. If it does, try again in a moment.",
+          "Check the code with whoever gave it to you. The story may also have been deleted.",
+        offersTryAgain: false,
       };
     case "unavailable":
       return {

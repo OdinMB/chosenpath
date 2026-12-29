@@ -10,7 +10,8 @@ interface StoryLoadFailedProps {
 /**
  * The game page when it couldn't open its story (storyLoadFailure): what
  * happened and a way on, in place of the spinner that would otherwise turn
- * forever. No close button, since closed it would leave an empty page. An
+ * forever. "Try again" only where it can help (LoadFailureNotice.offersTryAgain).
+ * No close button, since closed it would leave an empty page. An
  * alert, so a screen reader announces it when it replaces the spinner.
  */
 export function StoryLoadFailed({
@@ -29,13 +30,15 @@ export function StoryLoadFailed({
             <>
               <p>{notice.message}</p>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                <PrimaryButton
-                  onClick={onTryAgain}
-                  className="min-h-[44px]"
-                  leftIcon={<Icons.Refresh className="h-4 w-4" />}
-                >
-                  Try again
-                </PrimaryButton>
+                {notice.offersTryAgain !== false && (
+                  <PrimaryButton
+                    onClick={onTryAgain}
+                    className="min-h-[44px]"
+                    leftIcon={<Icons.Refresh className="h-4 w-4" />}
+                  >
+                    Try again
+                  </PrimaryButton>
+                )}
                 <PrimaryButton
                   variant="outline"
                   onClick={onGoHome}

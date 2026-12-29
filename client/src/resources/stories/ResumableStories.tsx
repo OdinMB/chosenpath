@@ -10,6 +10,11 @@ import { StoryCard } from "../../shared/components/StoryCard";
 import { Logger } from "shared/logger";
 import { useNavigate } from "react-router-dom";
 import { storyApi, userStoriesApi } from "client/shared/apiClient";
+import { StoryListLoadFailed } from "./StoryListLoadFailed";
+import { storyListView } from "./storyListView";
+
+const LIST_PROCESSING_FAILED =
+  "We couldn't show your stories. Please reload the page.";
 
 interface ResumableStoriesProps {
   onSetHasContent?: (hasContent: boolean) => void;
@@ -25,6 +30,7 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
   const { user, isAuthenticated } = useAuth();
   const {
     storyFeed: activeStoryFeed,
+    storyFeedFailed,
     isLoading: isSessionLoading,
     fetchStoryFeed,
   } = useSession();
@@ -32,6 +38,9 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  // Kept apart from `error`, which processing the (empty) feed clears again
+  const [archivedLoadFailed, setArchivedLoadFailed] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const [displayableStories, setDisplayableStories] = useState<
     ExtendedStoryMetadata[]
   >([]);
@@ -61,10 +70,11 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
       } else {
         setArchivedStoryFeed({});
       }
+      setArchivedLoadFailed(false);
     } catch (error) {
       Logger.App.error("Failed to fetch archived stories", error);
       setArchivedStoryFeed({});
-      setError("Failed to load archived stories. Please try again.");
+      setArchivedLoadFailed(true);
     }
   }, [showArchivedOnly, user]);
 
@@ -127,13 +137,11 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
       onSetHasContent?.(relevantStories.length > 0);
       setError(null);
     } catch (e) {
-      const errorMessage =
-        e instanceof Error ? e.message : "Failed to process resumable stories";
       Logger.App.error(
         "ResumableStories: Error processing stories from feed:",
         e
       );
-      setError(errorMessage);
+      setError(LIST_PROCESSING_FAILED);
       setDisplayableStories([]);
       onSetHasContent?.(false);
     } finally {
@@ -177,13 +185,11 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
       onSetHasContent?.(relevantStories.length > 0);
       setError(null);
     } catch (e) {
-      const errorMessage =
-        e instanceof Error ? e.message : "Failed to process archived stories";
       Logger.App.error(
         "ResumableStories: Error processing archived stories:",
         e
       );
-      setError(errorMessage);
+      setError(LIST_PROCESSING_FAILED);
       setDisplayableStories([]);
       onSetHasContent?.(false);
     } finally {
@@ -393,18 +399,40 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
     );
   }
 
-  if (onSetHasContent && error) {
-    return null;
-  }
-  if (onSetHasContent && !isLoading && displayableStories.length === 0) {
+  const view = storyListView({
+    embedded: Boolean(onSetHasContent),
+    loadFailed: showArchivedOnly ? archivedLoadFailed : storyFeedFailed,
+    actionFailed: error !== null,
+    storyCount: displayableStories.length,
+  });
+
+  const retryLoad = async () => {
+    setIsRetrying(true);
+    try {
+      await (showArchivedOnly ? fetchArchivedStories() : fetchStoryFeed());
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  if (view === "hidden") {
     return null;
   }
 
-  if (error) {
-    return <div className="text-red-500 p-4 text-sm">Error: {error}</div>;
+  if (view === "loadFailed") {
+    return (
+      <StoryListLoadFailed
+        onRetry={() => void retryLoad()}
+        isRetrying={isRetrying}
+      />
+    );
   }
 
-  if (displayableStories.length === 0) {
+  if (view === "actionFailed") {
+    return <div className="text-red-500 p-4 text-sm">{error}</div>;
+  }
+
+  if (view === "empty") {
     return (
       <div className="text-gray-500 text-sm p-4">
         No resumable stories found.

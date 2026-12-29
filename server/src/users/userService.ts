@@ -6,6 +6,7 @@ import { PublicUser } from "core/types/user.js";
 import { SESSION_DURATION } from "../config.js";
 import { userDbService } from "./UserDbService.js";
 import { forgetStoriesOfCreator } from "../stories/storyOrigins.js";
+import { LOGIN_REFUSED_LINE } from "./authMessages.js";
 
 // JWT payload interface
 interface JwtUserPayload {
@@ -106,7 +107,7 @@ export async function authenticateUser(
       Logger.DB.warn(
         `Authentication failed: User not found with email ${lowerCaseEmail}`
       );
-      throw new Error("Invalid email or password");
+      throw new Error(LOGIN_REFUSED_LINE);
     }
 
     const passwordMatch = await bcrypt.compare(password, user.passwordHash);
@@ -115,7 +116,7 @@ export async function authenticateUser(
       Logger.DB.warn(
         `Authentication failed: Password mismatch for user ${user.id}`
       );
-      throw new Error("Invalid email or password");
+      throw new Error(LOGIN_REFUSED_LINE);
     }
 
     const now = Date.now();

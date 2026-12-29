@@ -21,6 +21,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [storyFeed, setStoryFeed] = useState<
     Record<string, ExtendedStoryMetadata>
   >({});
+  const [storyFeedFailed, setStoryFeedFailed] = useState(false);
 
   const refreshStoredCodeSets = useCallback(() => {
     setStoredCodeSets(getStoredCodeSets());
@@ -50,9 +51,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         );
         setStoryFeed({});
       }
+      setStoryFeedFailed(false);
     } catch (error) {
       Logger.App.error("Failed to fetch story feed", error);
       setStoryFeed({});
+      setStoryFeedFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -60,6 +63,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const clearStoryFeed = useCallback(() => {
     setStoryFeed({});
+    setStoryFeedFailed(false);
     setIsLoading(false);
     Logger.App.info("Story feed cleared.");
   }, []);
@@ -76,6 +80,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       refreshStoredCodeSets();
     },
     storyFeed,
+    storyFeedFailed,
     fetchStoryFeed,
     clearStoryFeed,
   };

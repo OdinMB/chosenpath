@@ -82,6 +82,14 @@ describe("POST /submit", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it("answers feedback it can't read in plain words, naming none of its fields or the validator's text", async () => {
+    const invalid = await sendThrough(router, "POST", "/submit", { body: { ...SUBMITTED, type: "spam" } });
+
+    const message = String(invalid.body.errorMessage);
+    expect(message).toMatch(/feedback/i);
+    expect(message).not.toMatch(/type|enum|expected|invalid request/i);
+  });
+
   it("answers without waiting for the alert", async () => {
     notify.mockImplementation(() => new Promise(() => undefined));
 

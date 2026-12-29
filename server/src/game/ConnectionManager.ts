@@ -29,6 +29,9 @@ interface GameSession {
   userId?: string; // Optional: future game owner
 }
 
+/** verifyCode's error for a code that names no stored story (its other errors are the server's failures). */
+export const CODE_NAMES_NO_STORY = "Invalid code";
+
 export class ConnectionManager {
   private gameSessions: Map<string, GameSession>;
   private socketMap: Map<string, { storyId: string; playerSlot: PlayerSlot }>;
@@ -174,6 +177,21 @@ export class ConnectionManager {
   ): Promise<{ storyId: string; playerSlot: PlayerSlot } | undefined> {
     Logger.ConnectionManager.log("Looking up player by code:", code);
 
+    try {
+      return await this.lookUpPlayerByCode(code);
+    } catch (dbError) {
+      Logger.ConnectionManager.error(
+        "Service error looking up player by code:",
+        dbError
+      );
+      return undefined;
+    }
+  }
+
+  /** As getPlayerByCode, but a failed database lookup throws instead of reading as a code that names no story. */
+  private async lookUpPlayerByCode(
+    code: string
+  ): Promise<{ storyId: string; playerSlot: PlayerSlot } | undefined> {
     const cachedMapping = this.codeMap.get(code);
     if (cachedMapping) {
       Logger.ConnectionManager.log("Found code mapping in memory cache");
@@ -183,33 +201,25 @@ export class ConnectionManager {
     Logger.ConnectionManager.log(
       "Code not found in memory, querying database via service..."
     );
-    try {
-      const dbPlayerInfo: StoryPlayerDbInfo | undefined =
-        await storyDbService.getStoryPlayerByCode(code);
+    const dbPlayerInfo: StoryPlayerDbInfo | undefined =
+      await storyDbService.getStoryPlayerByCode(code);
 
-      if (dbPlayerInfo) {
-        const { storyId, playerSlot } = dbPlayerInfo;
-        Logger.ConnectionManager.log("Found code in database via service:", {
-          storyId,
-          playerSlot,
-        });
-
-        if (!this.gameSessions.has(storyId)) {
-          this.createGameSession(storyId);
-        }
-        this.codeMap.set(code, { storyId, playerSlot });
-        return { storyId, playerSlot };
-      } else {
-        Logger.ConnectionManager.log("Code not found in database via service");
-        return undefined;
-      }
-    } catch (dbError) {
-      Logger.ConnectionManager.error(
-        "Service error looking up player by code:",
-        dbError
-      );
+    if (!dbPlayerInfo) {
+      Logger.ConnectionManager.log("Code not found in database via service");
       return undefined;
     }
+
+    const { storyId, playerSlot } = dbPlayerInfo;
+    Logger.ConnectionManager.log("Found code in database via service:", {
+      storyId,
+      playerSlot,
+    });
+
+    if (!this.gameSessions.has(storyId)) {
+      this.createGameSession(storyId);
+    }
+    this.codeMap.set(code, { storyId, playerSlot });
+    return { storyId, playerSlot };
   }
 
   getActivePlayersInGame(storyId: string): Array<{
@@ -361,10 +371,11 @@ export class ConnectionManager {
     Logger.ConnectionManager.log("Verifying code:", code);
 
     try {
-      const playerInfo = await this.getPlayerByCode(code);
+      // A lookup that fails throws to the catch below: the server's failure, not a code that names no story
+      const playerInfo = await this.lookUpPlayerByCode(code);
       if (!playerInfo) {
         Logger.ConnectionManager.log("Invalid code:", code);
-        return { state: null, error: "Invalid code" };
+        return { state: null, error: CODE_NAMES_NO_STORY };
       }
 
       Logger.ConnectionManager.log("Found player info:", playerInfo);
