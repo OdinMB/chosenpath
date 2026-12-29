@@ -1,6 +1,7 @@
 import {
   addCodeSetStartedForOthers,
   addCodeSetToStorage,
+  forgetStoryCodes,
   getCodesStartedForOthers,
   getStoredCodeSets,
 } from "../../../src/shared/utils/codeSetUtils";
@@ -87,6 +88,40 @@ describe("addCodeSetStartedForOthers", () => {
 
     addCodeSetStartedForOthers(["B-1"]);
 
+    expect(getCodesStartedForOthers()).toEqual(["B-1"]);
+  });
+});
+
+describe("forgetStoryCodes", () => {
+  it("drops every code set holding any of the story's codes, and their marks", () => {
+    addCodeSetToStorage(["OWN-1"]);
+    addCodeSetStartedForOthers(["A-1", "A-2", "A-3"]);
+    // The same story stored again from one of its seats' links
+    addCodeSetToStorage(["A-2"]);
+    addCodeSetStartedForOthers(["B-1", "B-2"]);
+
+    forgetStoryCodes(["A-1", "A-2", "A-3"]);
+
+    expect(getStoredCodeSets()).toEqual([["OWN-1"], ["B-1", "B-2"]]);
+    expect(getCodesStartedForOthers()).toEqual(["B-1", "B-2"]);
+  });
+
+  it("forgets a story whose stored set doesn't match its seats exactly", () => {
+    // Stored with fewer codes than the story now lists
+    addCodeSetStartedForOthers(["A-1", "A-2"]);
+
+    forgetStoryCodes(["A-1", "A-2", "A-3"]);
+
+    expect(getStoredCodeSets()).toEqual([]);
+    expect(getCodesStartedForOthers()).toEqual([]);
+  });
+
+  it("leaves everything as it was when no set holds the codes", () => {
+    addCodeSetStartedForOthers(["B-1"]);
+
+    forgetStoryCodes(["Z-1"]);
+
+    expect(getStoredCodeSets()).toEqual([["B-1"]]);
     expect(getCodesStartedForOthers()).toEqual(["B-1"]);
   });
 });

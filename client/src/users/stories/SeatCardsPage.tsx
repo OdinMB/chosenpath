@@ -5,6 +5,11 @@ import { Checkbox, Icons, LoadingSpinner, PrimaryButton } from "components/ui";
 import { userStoriesApi } from "client/shared/apiClient";
 import { useDocumentTitle } from "shared/utils/documentTitle";
 import { seatCardsFor } from "./seatCards";
+import { storyBatches, type StoryBatch } from "shared/utils/storyBatches";
+import {
+  getAllUniqueCodesFromStorage,
+  getCodesStartedForOthers,
+} from "shared/utils/codeSetUtils";
 import { seatCardsDocumentTitle } from "./seatCardsTitle";
 import { SeatCard } from "./SeatCard";
 
@@ -24,6 +29,11 @@ function preselectedIds(param: string | null): Set<string> {
       .map((id) => id.trim())
       .filter(Boolean)
   );
+}
+
+/** "· Story 2 of 6 ", the number its cards print, for a story started together with others. */
+function batchPlace(batch: StoryBatch | undefined): string {
+  return batch?.number ? `· Story ${batch.number} of ${batch.size} ` : "";
 }
 
 function startedAt(story: ExtendedStoryMetadata): string {
@@ -70,7 +80,13 @@ export function SeatCardsPage() {
   const newestFirst = [...(stories ?? [])].sort(
     (a, b) => b.createdAt - a.createdAt
   );
-  const cards = seatCardsFor(stories ?? [], selected);
+  // Batches leave out the stories this device knows the account started for itself
+  const device = {
+    stored: getAllUniqueCodesFromStorage(),
+    startedForOthers: getCodesStartedForOthers(),
+  };
+  const cards = seatCardsFor(stories ?? [], selected, device);
+  const batches = storyBatches(stories ?? [], device);
   // The print dialog names a saved PDF after the page's title
   useDocumentTitle(
     seatCardsDocumentTitle(
@@ -146,7 +162,8 @@ export function SeatCardsPage() {
                       {story.title}
                       <span className="text-primary-600">
                         {" "}
-                        · started {startedAt(story)} · {story.players.length}{" "}
+                        {batchPlace(batches.get(story.id))}· started{" "}
+                        {startedAt(story)} · {story.players.length}{" "}
                         {story.players.length === 1 ? "seat" : "seats"}
                       </span>
                     </label>

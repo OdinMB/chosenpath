@@ -1,10 +1,12 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useAuth } from "client/shared/auth/useAuth";
 import { useSession } from "client/shared/session/useSession";
 import {
+  forgetStoryCodes,
   getAllUniqueCodesFromStorage,
-  removeCodeSetFromStorage,
+  getCodesStartedForOthers,
 } from "shared/utils/codeSetUtils";
+import { startedForOthersBy } from "shared/utils/startedForOthers";
 import { ExtendedStoryMetadata, StoryPlayerEntry } from "core/types/api";
 import { StoryCard } from "../../shared/components/StoryCard";
 import { Logger } from "shared/logger";
@@ -12,6 +14,9 @@ import { useNavigate } from "react-router-dom";
 import { storyApi, userStoriesApi } from "client/shared/apiClient";
 import { StoryListLoadFailed } from "./StoryListLoadFailed";
 import { storyListView } from "./storyListView";
+import { storyRemoval } from "shared/utils/storyCardState";
+import { startedForOthersLabels } from "shared/utils/storyBatches";
+import { seatCardsPath } from "page/hooks/useMultiStoryCreation";
 
 const LIST_PROCESSING_FAILED =
   "We couldn't show your stories. Please reload the page.";
@@ -47,6 +52,54 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
   const [archivedStoryFeed, setArchivedStoryFeed] = useState<
     Record<string, ExtendedStoryMetadata>
   >({});
+  // The stories on the list that were started for others, which carry their
+  // number in their batch; the batches come from every story the account
+  // started, so a number never changes with what this list shows
+  const startedForOthersIds = useMemo(() => {
+    if (!user) return new Set<string>();
+    const marks = getCodesStartedForOthers();
+    return new Set(
+      displayableStories
+        .filter((story) => startedForOthersBy(story, user.id, marks))
+        .map((story) => story.id)
+    );
+  }, [displayableStories, user]);
+  const [createdStories, setCreatedStories] = useState<ExtendedStoryMetadata[]>([]);
+  const batchLabels = useMemo(
+    () =>
+      user
+        ? startedForOthersLabels(
+            displayableStories,
+            createdStories,
+            user.id,
+            {
+              stored: getAllUniqueCodesFromStorage(),
+              startedForOthers: getCodesStartedForOthers(),
+            }
+          )
+        : new Map<string, string>(),
+    [displayableStories, createdStories, user]
+  );
+  const unbatchedIds = [...startedForOthersIds]
+    .filter((id) => !createdStories.some((story) => story.id === id))
+    .join(",");
+
+  useEffect(() => {
+    if (!unbatchedIds) return;
+    let cancelled = false;
+    userStoriesApi
+      .getCreatedStories()
+      .then((feed) => {
+        if (!cancelled) setCreatedStories(feed.stories);
+      })
+      .catch((error) => {
+        // The stories show without their numbers
+        Logger.App.warn("ResumableStories: Failed to load created stories", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [unbatchedIds]);
 
   // Fetch archived stories when showArchivedOnly is true
   const fetchArchivedStories = useCallback(async () => {
@@ -222,6 +275,11 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
     }
   };
 
+  // The seat-card page prints the story's batch number, as its label here says
+  const handleSeatCards = (storyId: string) => {
+    navigate(seatCardsPath([storyId]));
+  };
+
   const handleArchive = async (storyId: string) => {
     if (!user) {
       Logger.App.warn(
@@ -235,12 +293,9 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
       const story = activeStoryFeed[storyId];
       if (!story) return;
 
-      // Find the user's player slot
-      const userPlayerEntry = story.players.find(
-        (p: StoryPlayerEntry) => p.isCurrentUser
-      );
-
-      if (!userPlayerEntry) {
+      // Only the user's own seat can be archived
+      const removal = storyRemoval(story, user.id, getCodesStartedForOthers());
+      if (removal?.kind !== "seat") {
         Logger.App.error(
           `ResumableStories: No player slot found for user in story ${storyId}`
         );
@@ -255,7 +310,7 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
 
       await storyApi.updateStoryStatus({
         storyId,
-        playerSlot: userPlayerEntry.playerSlot,
+        playerSlot: removal.playerSlot,
         status: "archived",
       });
 
@@ -263,7 +318,7 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
 
       // Remove story codes from local storage when archiving
       if (storyCodes.length > 0) {
-        removeCodeSetFromStorage(storyCodes);
+        forgetStoryCodes(storyCodes);
         Logger.App.log(
           `ResumableStories: Removed codes from local storage for archived story ${storyId}:`,
           storyCodes
@@ -341,15 +396,22 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
         : activeStoryFeed[storyId];
       if (!story) return;
 
-      // Find the user's player slot
-      const userPlayerEntry = story.players.find(
-        (p: StoryPlayerEntry) => p.isCurrentUser
-      );
-
-      if (!userPlayerEntry) {
+      const removal = storyRemoval(story, user.id, getCodesStartedForOthers());
+      if (!removal) {
         Logger.App.error(
           `ResumableStories: No player slot found for user in story ${storyId}`
         );
+        return;
+      }
+
+      // A story started for others leaves only this device's list: its seats
+      // are its players', so nothing changes on the server
+      if (removal.kind === "this-device") {
+        forgetStoryCodes(removal.codes);
+        Logger.App.log(
+          `ResumableStories: Removed story ${storyId}, started for others, from this device`
+        );
+        await fetchStoryFeed();
         return;
       }
 
@@ -361,7 +423,7 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
 
       await storyApi.updateStoryStatus({
         storyId,
-        playerSlot: userPlayerEntry.playerSlot,
+        playerSlot: removal.playerSlot,
         status: "deleted",
       });
 
@@ -369,7 +431,7 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
 
       // Remove story codes from local storage if they exist
       if (storyCodes.length > 0) {
-        removeCodeSetFromStorage(storyCodes);
+        forgetStoryCodes(storyCodes);
         Logger.App.log(
           `ResumableStories: Removed codes from local storage for story ${storyId}:`,
           storyCodes
@@ -454,7 +516,9 @@ export const ResumableStories: React.FC<ResumableStoriesProps> = ({
           <StoryCard
             key={story.id}
             story={story}
+            batchLabel={batchLabels.get(story.id)}
             onPlay={handlePlay}
+            onSeatCards={handleSeatCards}
             onArchive={showArchivedOnly ? undefined : handleArchive}
             onResume={showArchivedOnly ? handleResume : undefined}
             onDelete={handleDelete}
