@@ -201,14 +201,6 @@ export function getAllUniqueCodesFromStorage(): string[] {
 }
 
 /**
- * Check if there are any stored code sets.
- * @returns {boolean} Boolean indicating whether there are any stored code sets.
- */
-export function hasStoredCodeSets(): boolean {
-  return getStoredCodeSets().length > 0;
-}
-
-/**
  * Generate a shareable join link for a code.
  * @param {string} code - The player code to create a link for.
  * @returns {string} A complete URL that can be shared for direct joining.

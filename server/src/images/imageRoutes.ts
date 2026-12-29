@@ -15,14 +15,6 @@ import { verifyTemplateEditAccess } from "../templates/templateMiddleware.js";
 
 const imageRouter = express.Router();
 
-// Debug middleware to log all image requests
-// imageRouter.use((req, res, next) => {
-// console.log(`[IMAGE-DEBUG] Request received: ${req.method} ${req.path}`);
-// Logger.Route.log(`[IMAGE-DEBUG] Full URL: ${req.originalUrl}`);
-// console.log(`[IMAGE-DEBUG] Headers: ${JSON.stringify(req.headers, null, 2)}`);
-// next();
-// });
-
 /**
  * Helper function to serve an image file
  * @param res - Express response object
@@ -67,11 +59,6 @@ const serveImageFile = (
         sendError(res, "Failed to serve image", 500, requestId, err);
       }
     }
-    // else {
-    //   Logger.Route.log(
-    //     `[IMAGE-DEBUG] Image file sent successfully: ${imagePath}`
-    //   );
-    // }
   });
 };
 

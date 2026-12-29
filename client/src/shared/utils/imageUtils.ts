@@ -5,14 +5,12 @@ import {
   ClientStoryState,
   ImageUI,
   ImagePlaceholder,
-  ImageStoryState,
   ImageStatus,
   ImageSource,
   PlayerSlot,
   ImageReference,
 } from "core/types";
 import { API_CONFIG } from "client/config";
-import { apiClient } from "shared/apiClient";
 
 /**
  * Creates an image object for use with the StoryImage component
@@ -67,54 +65,6 @@ export function constructImageUrl(
   }
 
   return "";
-}
-
-/**
- * Loads an image based on its reference
- * @param imageRef The image reference
- * @param preventCache Whether to add a timestamp to prevent caching (default: true)
- * @returns Promise that resolves to the image URL if it exists, null otherwise
- */
-export async function loadImage(
-  imageRef: ImageReference,
-  preventCache: boolean = true
-): Promise<string | null> {
-  if (!imageRef || !imageRef.sourceId) return null;
-
-  const imageUrl = constructImageUrl(imageRef, preventCache);
-
-  try {
-    // Check if the image exists using apiClient instead of fetch
-    const response = await apiClient.head(imageUrl);
-    if (response.status === 200) {
-      return imageUrl;
-    } else {
-      return null;
-    }
-  } catch (err) {
-    console.error("Error checking image:", err);
-    return null;
-  }
-}
-
-/**
- * Loads a template cover image
- * @param templateId The ID of the template
- * @returns Promise that resolves to the cover image URL if it exists, null otherwise
- */
-export async function loadTemplateCoverImage(
-  templateId: string
-): Promise<string | null> {
-  if (!templateId) return null;
-
-  const coverImageRef: ImageReference = {
-    id: "cover",
-    source: "template",
-    sourceId: templateId,
-    fileType: "jpeg",
-  };
-
-  return loadImage(coverImageRef);
 }
 
 /**
@@ -202,10 +152,6 @@ export function parseImagePlaceholder(
     if (floatMatch && floatMatch[1]) {
       placeholder.float = floatMatch[1] as "left" | "right";
     }
-
-    // Log the extracted attributes for debugging
-    // console.log("Image placeholder text:", placeholderText);
-    // console.log("Extracted attributes:", placeholder);
   } catch (error) {
     console.error("Error parsing image placeholder:", error);
   }
@@ -315,33 +261,3 @@ export function createImageFromPlaceholder(
 
   return image;
 }
-
-/**
- * Find an image in the story's image library
- * @param imageId The ID of the image to find
- * @param storyState The current story state
- * @returns The found image or undefined
- */
-export function findImageInLibrary(
-  imageId: string,
-  storyState: ClientStoryState
-): ImageStoryState | undefined {
-  if (!storyState.images || !Array.isArray(storyState.images)) {
-    return undefined;
-  }
-
-  const foundImage = storyState.images.find((img) => img.id === imageId);
-  return foundImage;
-}
-
-/**
- * Image file extensions
- */
-export const IMAGE_EXTENSIONS = [
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".gif",
-  ".webp",
-  ".svg",
-];

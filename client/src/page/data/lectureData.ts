@@ -788,10 +788,3 @@ export const lectures: Lecture[] = [
 export function getLectureById(id: string): Lecture | undefined {
   return lectures.find((lecture) => lecture.id === id);
 }
-
-export function getLectureSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}

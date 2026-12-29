@@ -37,10 +37,10 @@ tests/
 - ✅ **simple.test.ts** - Basic functionality tests
 
 ### 5. Mock Framework
-Basic mocks are available in `tests/__mocks__/`:
-- Database operations (`shared/db.ts`)
-- File system operations (`shared/storageUtils.ts`)
+Shared mocks live in `tests/__mocks__/`:
 - AI Story Generator (`game/services/AIStoryGenerator.ts`)
+
+Database and storage are mocked per test file with `jest.unstable_mockModule`.
 
 ### 6. Test Utilities
 Helper functions for creating test data are available in `tests/helpers/testHelpers.ts`.

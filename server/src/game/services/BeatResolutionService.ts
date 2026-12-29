@@ -128,16 +128,12 @@ export class BeatResolutionService {
     // );
 
     const chosenOption = beat.options[beat.choice];
-    // console.log(
-    //   `[BeatResolutionService] Chosen option: "${chosenOption.text}"`
-    // );
 
     if (chosenOption.optionType !== "challenge") {
       throw new Error("Beat resolution service only supports challenge beats");
     }
 
     const optionType = chosenOption.riskType;
-    // console.log(`[BeatResolutionService] Option type: ${optionType}`);
 
     const orderedReadablePointModifiers: Array<{
       name: string;
@@ -160,15 +156,7 @@ export class BeatResolutionService {
               ? "You put yourself in a good position"
               : "Things didn't go well up to this point",
         });
-        // console.log(
-        //   `[BeatResolutionService] Applied Previous resolution effect (${previousResolution}): ${previousStepResolutionPoints} points. Current total: ${totalPointsForDistribution}`
-        // );
       }
-      // else {
-      // console.log(
-      //   `[BeatResolutionService] Previous resolution (${previousResolution}) had no point effect. Current total: ${totalPointsForDistribution}`
-      // );
-      // }
     }
 
     // 2. & 3. Add points from the chosen option (base points and stat modifiers) (New Order: Second)
@@ -184,9 +172,6 @@ export class BeatResolutionService {
     );
     totalPointsForDistribution += pointsFromOption;
     orderedReadablePointModifiers.push(...optionSpecificModifiers);
-    // console.log(
-    //   `[BeatResolutionService] Applied points from option: ${pointsFromOption}. Current total: ${totalPointsForDistribution}`
-    // );
 
     // 4. Add story difficulty modifier (New Order: Last)
     totalPointsForDistribution += difficultyLevel.modifier;
@@ -197,34 +182,15 @@ export class BeatResolutionService {
         value: difficultyLevel.modifier,
         tooltip: "Difficulty level for this story",
       });
-      // console.log(
-      //   `[BeatResolutionService] Applied Story difficulty modifier ('${difficultyLevel.title}'): ${difficultyLevel.modifier} points. Current total (after all additions): ${totalPointsForDistribution}`
-      // );
     }
-    // else {
-    // Log even if zero, for clarity that it was considered for the sum.
-    // console.log(
-    //   `[BeatResolutionService] Story difficulty modifier is 0. Current total (after all additions): ${totalPointsForDistribution}`
-    // );
-    // }
-
-    // console.log(
-    //   `[BeatResolutionService] Final points for distribution calculation: ${totalPointsForDistribution}`
-    // );
 
     const distribution = calculateDistribution(
       totalPointsForDistribution,
       optionType
     );
-    // console.log(
-    //   `[BeatResolutionService] Final distribution: ${JSON.stringify(
-    //     distribution
-    //   )}`
-    // );
 
     // Generate a random roll between 0 and 100
     const roll = Math.random() * 100;
-    // console.log(`[BeatResolutionService] Random roll: ${roll.toFixed(2)}`);
 
     // Determine the outcome based on the roll
     let outcome: ResolutionChallenge;
@@ -235,8 +201,6 @@ export class BeatResolutionService {
     } else {
       outcome = "unfavorable";
     }
-
-    // console.log(`[BeatResolutionService] Final resolution:`, outcome);
 
     // Create resolution details for visualization
     const resolutionDetails: ResolutionDetails = {

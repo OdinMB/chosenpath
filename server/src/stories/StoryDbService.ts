@@ -99,41 +99,6 @@ class StoryDbService {
     }
   }
 
-  async createStoryPlayerEntry(
-    storyId: string,
-    playerSlot: PlayerSlot,
-    code: string,
-    // userId?: string, // userId is initially null, can be updated later if a user claims a slot
-    initialIsPending: boolean = true
-  ): Promise<void> {
-    const db = getDb();
-    // lastPlayedAt is initially null and will be set upon first action
-    const query = `
-      INSERT INTO story_players (story_id, player_slot, code, user_id, last_played_at, is_pending, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `;
-    try {
-      await db.query(query, [
-        storyId,
-        playerSlot,
-        code,
-        null, // userId
-        null, // lastPlayedAt
-        initialIsPending,
-        "active", // status
-      ]);
-      Logger.Transaction.log(
-        `Created story player entry in DB for story ${storyId}, slot ${playerSlot}`
-      );
-    } catch (error) {
-      Logger.Transaction.error(
-        `Error creating story player entry in DB for ${storyId}, slot ${playerSlot}:`,
-        error
-      );
-      throw error;
-    }
-  }
-
   async updateStoryTitle(storyId: string, title: string): Promise<void> {
     const db = getDb();
     const now = Date.now();

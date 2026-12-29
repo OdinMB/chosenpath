@@ -283,34 +283,3 @@ export async function getStoryPlayerByCode(
     throw new Error("Failed to retrieve story player information");
   }
 }
-
-/**
- * Update the last played time for a user's story code (Kept for game logic)
- */
-export async function updateLastPlayedTime(
-  userId: string,
-  storyId: string,
-  playerSlot: string
-): Promise<void> {
-  try {
-    const pool = getDb();
-    const now = Date.now();
-
-    await pool.query(
-      `UPDATE story_players 
-       SET last_played_at = $1 
-       WHERE story_id = $2 AND player_slot = $3 AND user_id = $4`,
-      [now, storyId, playerSlot, userId]
-    );
-    await pool.query(`UPDATE stories SET updated_at = $1 WHERE id = $2`, [
-      now,
-      storyId,
-    ]);
-  } catch (error) {
-    Logger.Route.error(
-      `Failed to update last played time for user ${userId}, story ${storyId}`,
-      error
-    );
-    throw new Error("Failed to update last played time");
-  }
-}

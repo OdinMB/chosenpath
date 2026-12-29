@@ -106,11 +106,3 @@ export function invalidateTemplateImagesCache(templateId: string): void {
   templateImagesCache.delete(templateId);
   Logger.UI.log(`Invalidated template images cache for ${templateId}`);
 }
-
-/**
- * Clears the entire template images cache
- */
-export function clearTemplateImagesCache(): void {
-  templateImagesCache.clear();
-  Logger.UI.log("Cleared template images cache");
-}

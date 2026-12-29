@@ -106,36 +106,3 @@ export function generateTemplateImageManifest(
     },
   };
 }
-
-/**
- * Gets the total count of required images for a template when using pregenerated images
- */
-export function getRequiredImageCount(template: StoryTemplate): number {
-  let count = 1; // Cover image
-
-  // Count story elements with appearances
-  const elementsWithAppearance = (template.storyElements || []).filter(
-    (element) => element.appearance && element.appearance.trim().length > 0
-  );
-  count += elementsWithAppearance.length;
-
-  // Count player identities with appearances
-  PLAYER_SLOTS.forEach((playerSlot) => {
-    const playerData = template[playerSlot as keyof StoryTemplate] as
-      | {
-          possibleCharacterIdentities?: Array<{ appearance?: string }>;
-        }
-      | undefined;
-
-    if (playerData?.possibleCharacterIdentities) {
-      const identitiesWithAppearance =
-        playerData.possibleCharacterIdentities.filter(
-          (identity) =>
-            identity.appearance && identity.appearance.trim().length > 0
-        );
-      count += identitiesWithAppearance.length;
-    }
-  });
-
-  return count;
-}

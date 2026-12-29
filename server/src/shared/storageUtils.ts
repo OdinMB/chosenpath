@@ -145,29 +145,6 @@ export async function writeStoryFile(
 }
 
 /**
- * List all story directories in storage
- * @returns Array of story IDs
- */
-export async function listStoryDirectories(): Promise<string[]> {
-  const dirPath = getStoragePath("stories");
-
-  try {
-    const entries = await fs.readdir(dirPath, { withFileTypes: true });
-    return entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      // Directory doesn't exist, create it
-      await ensureDirExists(dirPath);
-      // Return empty array as the directory was just created
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
  * Deletes a story directory and all its contents
  * @param storyId - The story ID to delete
  */
@@ -337,93 +314,6 @@ export async function writeStorageFile(
 }
 
 /**
- * Lists files in a storage directory, creating the directory if it doesn't exist
- * @param pathType - The type of storage path ('stories' or 'mocks')
- * @returns Array of file names in the directory
- */
-export async function listStorageFiles(
-  pathType: keyof typeof STORAGE_PATHS.development
-): Promise<string[]> {
-  const dirPath = getStoragePath(pathType);
-
-  try {
-    return await fs.readdir(dirPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      // Directory doesn't exist, create it
-      await ensureDirExists(dirPath);
-      // Return empty array as the directory was just created
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
- * Deletes a file from storage
- * @param pathType - The type of storage path ('stories' or 'mocks')
- * @param fileName - The file name to delete
- */
-export async function deleteStorageFile(
-  pathType: keyof typeof STORAGE_PATHS.development,
-  fileName: string
-): Promise<void> {
-  const dirPath = getStoragePath(pathType);
-  const filePath = path.join(dirPath, fileName);
-
-  try {
-    await fs.unlink(filePath);
-  } catch (error) {
-    // If file doesn't exist, don't treat it as an error
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw error;
-    }
-  }
-}
-
-/**
- * Gets stats for a file in storage
- * @param pathType - The type of storage path ('stories' or 'mocks')
- * @param fileName - The file name to get stats for
- * @returns The file stats
- */
-export async function getStorageFileStats(
-  pathType: keyof typeof STORAGE_PATHS.development,
-  fileName: string
-): Promise<import("fs").Stats> {
-  const dirPath = getStoragePath(pathType);
-  const filePath = path.join(dirPath, fileName);
-
-  return await fs.stat(filePath);
-}
-
-/**
- * Gets files in a storage subdirectory
- * @param pathType - The type of storage path ('stories', 'library', or 'mocks')
- * @param subDir - The subdirectory within the storage path (or empty string for base directory)
- * @returns Array of file names in the subdirectory
- */
-export async function getStorageFiles(
-  pathType: keyof typeof STORAGE_PATHS.development,
-  subDir: string
-): Promise<string[]> {
-  const basePath = getStoragePath(pathType);
-  const dirPath = subDir ? path.join(basePath, subDir) : basePath;
-
-  try {
-    return await fs.readdir(dirPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      // Directory doesn't exist, create it
-      await ensureDirExists(dirPath);
-      // Return empty array as the directory was just created
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
  * Ensures a storage directory exists before performing file operations
  * @param pathType - The type of storage path ('stories', 'library', or 'mocks')
  * @returns The full path to the created directory
@@ -453,35 +343,6 @@ export function getStorageFilePath(
 }
 
 /**
- * Lists all files in a subdirectory of a storage path
- * @param pathType - The type of storage path ('stories', 'library', or 'mocks')
- * @param subDir - The subdirectory within the storage path (or empty string for base directory)
- * @param filter - Optional filter function to apply to filenames
- * @returns Array of file names in the subdirectory
- */
-export async function listStorageSubdirFiles(
-  pathType: keyof typeof STORAGE_PATHS.development,
-  subDir: string,
-  filter?: (filename: string) => boolean
-): Promise<string[]> {
-  const basePath = getStoragePath(pathType);
-  const dirPath = subDir ? path.join(basePath, subDir) : basePath;
-
-  try {
-    const files = await fs.readdir(dirPath);
-    return filter ? files.filter(filter) : files;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      // Directory doesn't exist, create it
-      await ensureDirExists(dirPath);
-      // Return empty array as the directory was just created
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
  * Checks if a file exists in storage
  * @param pathType - The type of storage path ('stories', 'library', or 'mocks')
  * @param subPath - The subpath within the storage path
@@ -493,20 +354,6 @@ export function storageFileExists(
 ): boolean {
   const filePath = getStorageFilePath(pathType, subPath);
   return fsSync.existsSync(filePath);
-}
-
-/**
- * Filters files by extension
- * @param extensions - Array of file extensions to include (with dot, e.g. ['.jppg', '.png'])
- * @returns A filter function that can be passed to listStorageSubdirFiles
- */
-export function filterByExtension(
-  extensions: string[]
-): (filename: string) => boolean {
-  return (filename: string) => {
-    const ext = path.extname(filename).toLowerCase();
-    return extensions.includes(ext);
-  };
 }
 
 /**
@@ -554,22 +401,6 @@ export async function extractZip(
   }
 
   return extractedFiles;
-}
-
-/**
- * Creates a zip archive of a directory
- * @param sourceDir - Directory to create a zip archive from
- * @param zipPath - Path to save the zip file (if not provided, returns buffer)
- * @param baseInZipPath - Base path within the zip archive
- * @returns Buffer containing the zip file
- */
-export async function createZipFromDirectory(
-  sourceDir: string,
-  baseInZipPath: string = ""
-): Promise<Buffer> {
-  const zip = new JSZip();
-  await addDirectoryToZip(sourceDir, baseInZipPath, zip);
-  return zip.generateAsync({ type: "nodebuffer" });
 }
 
 /**
@@ -670,48 +501,6 @@ export function loadTemplateImages(templateId: string): Array<ImageStoryState> {
     return images;
   } catch (error) {
     console.error("Error loading template images:", error);
-    return []; // Return empty array if there's an error
-  }
-}
-
-/**
- * Loads image files from a story's images directory
- * @param storyId - The story ID
- * @returns Array of objects with image information
- */
-export function loadStoryImages(storyId: string): Array<ImageStoryState> {
-  try {
-    // Get the story images directory
-    const imagesDir = getStoryImagesDirectoryPath(storyId);
-    const imageExtensions = [".jpeg", ".jpg", ".png"];
-
-    // Check if directory exists
-    if (!fsSync.existsSync(imagesDir)) {
-      console.log(`Story images directory not found: ${imagesDir}`);
-      return [];
-    }
-
-    // Get files from directory
-    const files = fsSync
-      .readdirSync(imagesDir)
-      .filter((file) =>
-        imageExtensions.includes(path.extname(file).toLowerCase())
-      );
-
-    // Map files to image objects
-    const images = files.map(
-      (file) =>
-        ({
-          id: path.parse(file).name, // Use filename without extension as ID
-          source: "story" as const,
-          description: "",
-        } as ImageStoryState)
-    );
-
-    console.log(`Loaded ${images.length} images from story ${storyId}`);
-    return images;
-  } catch (error) {
-    console.error("Error loading story images:", error);
     return []; // Return empty array if there's an error
   }
 }
