@@ -1,5 +1,6 @@
 import { getDb } from "../shared/db.js";
 import { Logger } from "../shared/logger.js";
+import { withTransaction } from "../shared/withTransaction.js";
 import { PlayerSlot } from "core/types/index.js";
 
 // Interface for player info retrieved from DB
@@ -26,47 +27,75 @@ export interface StoryDbOverviewItem {
   deleted_count: number;
 }
 
+// The stories row of a story that is just starting
+export interface NewStoryEntry {
+  id: string;
+  title: string | null;
+  templateId: string | null;
+  maxTurns: number;
+  generateImages: boolean;
+  pregenerateBeats: boolean;
+  creatorId: string | undefined;
+  difficultyTitle: string | null;
+  difficultyModifier: number | null;
+}
+
 class StoryDbService {
-  async createStoryEntry(
-    id: string,
-    title: string | null,
-    templateId: string | null,
-    maxTurns: number,
-    generateImages: boolean,
-    pregenerateBeats: boolean,
-    creatorId: string | undefined,
-    difficultyTitle: string | null,
-    difficultyModifier: number | null,
-    initialBeat: number = 0
+  /**
+   * Writes a new story's row and one player row per code in one transaction:
+   * either the story and all its seats exist afterwards, or none of them do.
+   */
+  async createStoryWithPlayers(
+    story: NewStoryEntry,
+    playerCodes: Record<string, string>
   ): Promise<void> {
-    const db = getDb();
     const now = Date.now();
-    const query = `
+    const storyInsertQuery = `
       INSERT INTO stories (id, title, template_id, created_at, updated_at, max_turns, generate_images, pregenerate_beats, creator_id, current_beat, difficulty_title, difficulty_modifier)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-    `; // Renamed current_turn to current_beat in SQL
+    `;
+    const playerInsertQuery = `
+      INSERT INTO story_players (story_id, player_slot, code, user_id, last_played_at, is_pending, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `;
     try {
-      await db.query(query, [
-        id,
-        title,
-        templateId,
-        now, // created_at
-        now, // updated_at
-        maxTurns,
-        generateImages,
-        pregenerateBeats,
-        creatorId,
-        initialBeat, // Renamed from initialTurn
-        difficultyTitle,
-        difficultyModifier,
-      ]);
-      Logger.Transaction.log(`Created story entry in DB: ${id}`);
+      await withTransaction(getDb(), async (client) => {
+        await client.query(storyInsertQuery, [
+          story.id,
+          story.title,
+          story.templateId,
+          now, // created_at
+          now, // updated_at
+          story.maxTurns,
+          story.generateImages,
+          story.pregenerateBeats,
+          story.creatorId,
+          0, // current_beat
+          story.difficultyTitle,
+          story.difficultyModifier,
+        ]);
+        Logger.Transaction.log(`Created story entry in DB: ${story.id}`);
+        for (const [slot, code] of Object.entries(playerCodes)) {
+          await client.query(playerInsertQuery, [
+            story.id,
+            slot as PlayerSlot,
+            code,
+            null, // userId
+            null, // lastPlayedAt
+            true, // is_pending
+            "active", // status
+          ]);
+        }
+      });
+      Logger.Transaction.log(
+        `Created story and player entries in DB for story ${story.id}`
+      );
     } catch (error) {
       Logger.Transaction.error(
-        `Error creating story entry in DB for ${id}:`,
+        `Error creating story and player entries in DB for ${story.id}:`,
         error
       );
-      throw error; // Re-throw to be handled by caller
+      throw error;
     }
   }
 
@@ -99,55 +128,6 @@ class StoryDbService {
     } catch (error) {
       Logger.Transaction.error(
         `Error creating story player entry in DB for ${storyId}, slot ${playerSlot}:`,
-        error
-      );
-      throw error;
-    }
-  }
-
-  async bulkCreateStoryPlayerEntries(
-    storyId: string,
-    playerCodes: Record<string, string>,
-    initialIsPending: boolean = true
-  ): Promise<void> {
-    const db = getDb();
-    const playerInsertQuery = `
-      INSERT INTO story_players (story_id, player_slot, code, user_id, last_played_at, is_pending, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `;
-    // Note: pg library doesn't directly support batching multiple inserts into one query
-    // like some ORMs. A transaction is appropriate here.
-    try {
-      await db.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Bulk create story player entries for story ${storyId}`
-      );
-      for (const [slot, code] of Object.entries(playerCodes)) {
-        await db.query(playerInsertQuery, [
-          storyId,
-          slot as PlayerSlot,
-          code,
-          null, // userId
-          null, // lastPlayedAt
-          initialIsPending,
-          "active", // status
-        ]);
-      }
-      await db.query("COMMIT");
-      Logger.Transaction.log(
-        `COMMIT: Bulk create story player entries for story ${storyId}`
-      );
-      Logger.Transaction.log(
-        `Bulk created story player entries in DB for story ${storyId}`
-      );
-    } catch (error) {
-      await db.query("ROLLBACK");
-      Logger.Transaction.error(
-        `ROLLBACK: Bulk create story player entries for story ${storyId}`,
-        error
-      );
-      Logger.Transaction.error(
-        `Error bulk creating story player entries in DB for ${storyId}:`,
         error
       );
       throw error;
@@ -201,19 +181,18 @@ class StoryDbService {
     playerSlot: PlayerSlot,
     status: "active" | "archived" | "deleted"
   ): Promise<void> {
-    const db = getDb();
     const now = Date.now();
     const playerQuery =
       "UPDATE story_players SET status = $1, last_played_at = $2 WHERE story_id = $3 AND player_slot = $4";
     const storyQuery = "UPDATE stories SET updated_at = $1 WHERE id = $2";
     try {
-      await db.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Update player ${playerSlot} status to ${status} for story ${storyId}`
-      );
-      await db.query(playerQuery, [status, now, storyId, playerSlot]);
-      await db.query(storyQuery, [now, storyId]); // Update story's updated_at to reflect this activity
-      await db.query("COMMIT");
+      await withTransaction(getDb(), async (client) => {
+        Logger.Transaction.log(
+          `BEGIN: Update player ${playerSlot} status to ${status} for story ${storyId}`
+        );
+        await client.query(playerQuery, [status, now, storyId, playerSlot]);
+        await client.query(storyQuery, [now, storyId]); // Update story's updated_at to reflect this activity
+      });
       Logger.Transaction.log(
         `COMMIT: Update player ${playerSlot} status to ${status} for story ${storyId}`
       );
@@ -221,7 +200,6 @@ class StoryDbService {
         `Updated player ${playerSlot} status to ${status} for story ${storyId} in DB.`
       );
     } catch (error) {
-      await db.query("ROLLBACK");
       Logger.Transaction.error(
         `ROLLBACK: Update player ${playerSlot} status to ${status} for story ${storyId}`,
         error
@@ -239,19 +217,18 @@ class StoryDbService {
     playerSlot: PlayerSlot,
     isPending: boolean
   ): Promise<void> {
-    const db = getDb();
     const now = Date.now();
     const playerQuery =
       "UPDATE story_players SET is_pending = $1, last_played_at = $2 WHERE story_id = $3 AND player_slot = $4";
     const storyQuery = "UPDATE stories SET updated_at = $1 WHERE id = $2";
     try {
-      await db.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Update player ${playerSlot} pending status for story ${storyId}`
-      );
-      await db.query(playerQuery, [isPending, now, storyId, playerSlot]);
-      await db.query(storyQuery, [now, storyId]); // Update story's updated_at to reflect this activity
-      await db.query("COMMIT");
+      await withTransaction(getDb(), async (client) => {
+        Logger.Transaction.log(
+          `BEGIN: Update player ${playerSlot} pending status for story ${storyId}`
+        );
+        await client.query(playerQuery, [isPending, now, storyId, playerSlot]);
+        await client.query(storyQuery, [now, storyId]); // Update story's updated_at to reflect this activity
+      });
       Logger.Transaction.log(
         `COMMIT: Update player ${playerSlot} pending status for story ${storyId}`
       );
@@ -259,7 +236,6 @@ class StoryDbService {
         `Updated player ${playerSlot} pending status to isPending=${isPending} for story ${storyId} in DB.`
       );
     } catch (error) {
-      await db.query("ROLLBACK");
       Logger.Transaction.error(
         `ROLLBACK: Update player ${playerSlot} pending status for story ${storyId}`,
         error
@@ -276,21 +252,20 @@ class StoryDbService {
     storyId: string,
     playerSlots: PlayerSlot[]
   ): Promise<void> {
-    const db = getDb();
     const now = Date.now();
     const playerQuery =
       "UPDATE story_players SET is_pending = TRUE, last_played_at = $1 WHERE story_id = $2 AND player_slot = $3";
     const storyQuery = "UPDATE stories SET updated_at = $1 WHERE id = $2";
     try {
-      await db.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Set all players pending for story ${storyId}`
-      );
-      for (const slot of playerSlots) {
-        await db.query(playerQuery, [now, storyId, slot]);
-      }
-      await db.query(storyQuery, [now, storyId]); // Update story's updated_at
-      await db.query("COMMIT");
+      await withTransaction(getDb(), async (client) => {
+        Logger.Transaction.log(
+          `BEGIN: Set all players pending for story ${storyId}`
+        );
+        for (const slot of playerSlots) {
+          await client.query(playerQuery, [now, storyId, slot]);
+        }
+        await client.query(storyQuery, [now, storyId]); // Update story's updated_at
+      });
       Logger.Transaction.log(
         `COMMIT: Set all players pending for story ${storyId}`
       );
@@ -298,7 +273,6 @@ class StoryDbService {
         `Set all players in story ${storyId} to is_pending=TRUE and updated story updated_at.`
       );
     } catch (error) {
-      await db.query("ROLLBACK");
       Logger.Transaction.error(
         `ROLLBACK: Set all players pending for story ${storyId}`,
         error
@@ -462,45 +436,42 @@ class StoryDbService {
   }
 
   async deleteStoryWithPlayers(storyId: string): Promise<void> {
-    const db = getDb();
     try {
-      await db.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Delete story and players for story_id: ${storyId}`
-      );
-
-      // Delete from story_players first due to potential foreign key constraints
-      // (though current schema might use ON DELETE CASCADE, explicit is safer)
-      const deletePlayersResult = await db.query(
-        "DELETE FROM story_players WHERE story_id = $1",
-        [storyId]
-      );
-      Logger.Transaction.log(
-        `Deleted ${deletePlayersResult.rowCount} player(s) for story_id: ${storyId}`
-      );
-
-      // Then delete from stories
-      const deleteStoryResult = await db.query(
-        "DELETE FROM stories WHERE id = $1",
-        [storyId]
-      );
-
-      if (deleteStoryResult.rowCount === 0) {
-        // This could mean the story didn't exist, or an issue occurred.
-        // If story_players were deleted but story wasn't, transaction will rollback.
-        Logger.Transaction.warn(
-          `Story with id: ${storyId} not found in stories table for deletion, or already deleted.`
+      await withTransaction(getDb(), async (client) => {
+        Logger.Transaction.log(
+          `BEGIN: Delete story and players for story_id: ${storyId}`
         );
-      } else {
-        Logger.Transaction.log(`Deleted story from stories table: ${storyId}`);
-      }
 
-      await db.query("COMMIT");
+        // Delete from story_players first due to potential foreign key constraints
+        // (though current schema might use ON DELETE CASCADE, explicit is safer)
+        const deletePlayersResult = await client.query(
+          "DELETE FROM story_players WHERE story_id = $1",
+          [storyId]
+        );
+        Logger.Transaction.log(
+          `Deleted ${deletePlayersResult.rowCount} player(s) for story_id: ${storyId}`
+        );
+
+        // Then delete from stories
+        const deleteStoryResult = await client.query(
+          "DELETE FROM stories WHERE id = $1",
+          [storyId]
+        );
+
+        if (deleteStoryResult.rowCount === 0) {
+          // The story didn't exist or was already deleted; the transaction
+          // still commits, so any player rows left without it are removed
+          Logger.Transaction.warn(
+            `Story with id: ${storyId} not found in stories table for deletion, or already deleted.`
+          );
+        } else {
+          Logger.Transaction.log(`Deleted story from stories table: ${storyId}`);
+        }
+      });
       Logger.Transaction.log(
         `COMMIT: Successfully deleted story and players for story_id: ${storyId}`
       );
     } catch (error) {
-      await db.query("ROLLBACK");
       Logger.Transaction.error(
         `ROLLBACK: Error deleting story ${storyId} and its players:`,
         error

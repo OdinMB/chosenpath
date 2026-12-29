@@ -50,8 +50,7 @@ await mockModule("../../../src/stories/StoryRepository.js", () => ({
 await mockModule("../../../src/stories/StoryDbService.js", () => ({
   __esModule: true,
   storyDbService: {
-    createStoryEntry: jest.fn(async () => undefined),
-    bulkCreateStoryPlayerEntries: jest.fn(async () => undefined),
+    createStoryWithPlayers: jest.fn(async () => undefined),
     updateStoryGeneratedDetails: jest.fn(async () => undefined),
     deleteStoryWithPlayers,
   },

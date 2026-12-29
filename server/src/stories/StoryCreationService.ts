@@ -40,7 +40,6 @@ import {
 } from "shared/responseUtils.js";
 import { Response } from "express";
 import { storyDbService } from "./StoryDbService.js";
-import { getDb } from "shared/db.js";
 import { IMAGE_GENERATION_STORY_COVER_QUALITY } from "server/config.js";
 import { gameQueueProcessor } from "../game/services/GameQueueProcessor.js";
 import { startBackgroundImageGeneration } from "../game/services/StoryImageJobs.js";
@@ -88,30 +87,25 @@ export class StoryCreationService {
     difficultyModifier: number | null,
     creatorId?: string
   ): Promise<void> {
-    const db = getDb();
     try {
-      await db.query("BEGIN");
-
-      await storyDbService.createStoryEntry(
-        storyId,
-        title,
-        templateId,
-        maxTurns,
-        generateImages,
-        pregenerateBeats,
-        creatorId,
-        difficultyTitle,
-        difficultyModifier
+      await storyDbService.createStoryWithPlayers(
+        {
+          id: storyId,
+          title,
+          templateId,
+          maxTurns,
+          generateImages,
+          pregenerateBeats,
+          creatorId,
+          difficultyTitle,
+          difficultyModifier,
+        },
+        playerCodes
       );
-
-      await storyDbService.bulkCreateStoryPlayerEntries(storyId, playerCodes);
-
-      await db.query("COMMIT");
       Logger.Route.log(
         `Story and player DB entries committed for story: ${storyId}`
       );
     } catch (dbError) {
-      await db.query("ROLLBACK");
       Logger.Route.error(
         `DB transaction for story ${storyId} creation rolled back:`,
         dbError

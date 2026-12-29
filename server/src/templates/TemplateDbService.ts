@@ -1,5 +1,6 @@
 import { getDb } from "../shared/db.js";
 import { Logger } from "../shared/logger.js";
+import { withTransaction } from "../shared/withTransaction.js";
 import {
   GameMode,
   PublicationStatusType,
@@ -447,30 +448,25 @@ class TemplateDbService {
   async updateCarouselOrders(
     updates: Array<{ id: string; carouselOrder: number | null }>
   ): Promise<void> {
-    const pool = getDb();
     const now = Date.now();
 
-    // Use a transaction for consistency
-    const client = await pool.connect();
     try {
-      await client.query("BEGIN");
-      Logger.Transaction.log(
-        `BEGIN: Update carousel orders for ${updates.length} templates`
-      );
-
-      for (const update of updates) {
-        await client.query(
-          "UPDATE templates SET carousel_order = $1, updated_at = $2 WHERE id = $3",
-          [update.carouselOrder, now, update.id]
+      await withTransaction(getDb(), async (client) => {
+        Logger.Transaction.log(
+          `BEGIN: Update carousel orders for ${updates.length} templates`
         );
-      }
 
-      await client.query("COMMIT");
+        for (const update of updates) {
+          await client.query(
+            "UPDATE templates SET carousel_order = $1, updated_at = $2 WHERE id = $3",
+            [update.carouselOrder, now, update.id]
+          );
+        }
+      });
       Logger.Transaction.log(
         `COMMIT: Updated carousel orders for ${updates.length} templates`
       );
     } catch (error) {
-      await client.query("ROLLBACK");
       Logger.Transaction.error(
         `ROLLBACK: Update carousel orders for ${updates.length} templates`,
         error
@@ -480,8 +476,6 @@ class TemplateDbService {
         error
       );
       throw error;
-    } finally {
-      client.release();
     }
   }
 }
