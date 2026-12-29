@@ -90,6 +90,11 @@ export function forgetStoriesOfCreator(userId: string): void {
   }
 }
 
+/** Forgets a deleted story (storyDeletion.ts). */
+export function forgetStoryOrigin(storyId: string): void {
+  remembered.delete(storyId);
+}
+
 /** Forgets everything; for tests. */
 export function forgetAllStoryOrigins(): void {
   remembered.clear();

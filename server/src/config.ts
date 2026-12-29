@@ -21,6 +21,18 @@ export const SESSION_DURATION = {
   REMEMBERED: 30 * 24 * 60 * 60 * 1000, // 30 days
 };
 
+// Scheduled jobs (server/src/scheduler/). Read at call time, so a test can set them.
+// SCHEDULED_JOBS=off: no scheduled job runs in this process. Unset: they all run.
+export function scheduledJobsEnabled(): boolean {
+  return process.env.SCHEDULED_JOBS?.trim().toLowerCase() !== "off";
+}
+
+// STORY_RETENTION_DRY_RUN=true: the story-retention job counts the inactive
+// stories and deletes none. Unset: it deletes them.
+export function storyRetentionDryRun(): boolean {
+  return process.env.STORY_RETENTION_DRY_RUN?.trim().toLowerCase() === "true";
+}
+
 // Storage paths configuration
 export const STORAGE_PATHS = {
   development: {

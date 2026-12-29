@@ -7,7 +7,7 @@ import { router } from "./routes.js";
 import { GameWebSocketServer } from "./game/websocket.js";
 import { GameHandler } from "game/GameHandler.js";
 import { initializeDatabase, closeDatabase } from "./shared/db.js";
-import { cleanupExpiredSessions } from "./users/userService.js";
+import { startScheduledJobs } from "./scheduler/jobs.js";
 import { CSRF_COOKIE, verifyCsrfToken } from "./shared/csrf.js";
 import { trustProxyHops } from "./shared/clientAddress.js";
 import { spendCeilings } from "./spend/spendLedger.js";
@@ -52,8 +52,8 @@ async function startServer() {
     await initializeDatabase();
     console.log("[Server] Database initialized");
 
-    // Schedule periodic cleanup of expired sessions (every hour)
-    setInterval(cleanupExpiredSessions, 60 * 60 * 1000);
+    // Scheduled jobs (scheduler/jobs.ts): expired sessions hourly, inactive stories daily
+    const scheduler = startScheduledJobs();
     // Publish the day's bundle of owner alerts when it changed (every hour)
     startBundleTicks();
 
@@ -160,6 +160,7 @@ async function startServer() {
     // Graceful shutdown
     process.on("SIGTERM", () => {
       console.log("[Server] SIGTERM received. Shutting down gracefully...");
+      scheduler?.stop();
       wsServer.close(() => {
         server.close(async () => {
           await closeDatabase();
