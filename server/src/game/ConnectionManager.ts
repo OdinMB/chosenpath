@@ -110,6 +110,14 @@ export class ConnectionManager {
       });
     }
 
+    // Opening a seat is activity: it keeps the story from counting as inactive (storyRetention.ts)
+    storyDbService.recordStoryOpened(storyId).catch((err) => {
+      Logger.ConnectionManager.error(
+        `Failed to record that story ${storyId} was opened:`,
+        err
+      );
+    });
+
     // If userId is present, update the database
     if (userId) {
       storyDbService
@@ -298,6 +306,17 @@ export class ConnectionManager {
       cleanedSessions: cleanedSessionsCount,
       remainingSessions: this.gameSessions.size,
     });
+  }
+
+  /** Forgets a deleted story: its codes, its sockets' mappings and its game session. */
+  forgetStory(storyId: string): void {
+    for (const [code, mapping] of this.codeMap) {
+      if (mapping.storyId === storyId) this.codeMap.delete(code);
+    }
+    for (const [socketId, mapping] of this.socketMap) {
+      if (mapping.storyId === storyId) this.socketMap.delete(socketId);
+    }
+    this.gameSessions.delete(storyId);
   }
 
   getPlayerBySocket(
