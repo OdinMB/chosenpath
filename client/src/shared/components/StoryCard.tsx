@@ -12,9 +12,41 @@ import {
   getCodesStartedForOthers,
 } from "shared/utils/codeSetUtils";
 import { linkableCodes } from "shared/utils/linkableCodes";
+import { startedForOthersBy } from "shared/utils/startedForOthers";
+import {
+  seatStatusLabel,
+  storyCardAction,
+  storyProgressLabel,
+  type StoryCardAction,
+} from "shared/utils/storyCardState";
 import { userStoriesApi } from "client/shared/apiClient";
 import { Logger } from "shared/logger";
 import { useSession } from "client/shared/session/useSession";
+
+/** The card's main button for its action, or null when it has none to offer. */
+function primaryAction(
+  action: StoryCardAction,
+  storyId: string,
+  onPlay: StoryCardProps["onPlay"],
+  onSeatCards: StoryCardProps["onSeatCards"]
+): { label: string; onClick: () => void } | null {
+  switch (action.kind) {
+    case "seat-cards":
+      return onSeatCards
+        ? { label: "Seat cards", onClick: () => onSeatCards(storyId) }
+        : null;
+    case "resume":
+    case "ending":
+      return onPlay
+        ? {
+            label: action.kind === "ending" ? "See the ending" : "Resume",
+            onClick: () => onPlay(storyId, action.code),
+          }
+        : null;
+    case "none":
+      return null;
+  }
+}
 
 type StoryCardProps = {
   story: ExtendedStoryMetadata;
@@ -22,6 +54,10 @@ type StoryCardProps = {
   onDelete?: (storyId: string) => void;
   onArchive?: (storyId: string) => void;
   onResume?: (storyId: string) => void;
+  /** Opens the seat cards of a story the viewer started for others. */
+  onSeatCards?: (storyId: string) => void;
+  /** Tells the story apart from others of the same World and title. */
+  batchLabel?: string;
   showPlayButton?: boolean;
   size?: "default" | "large";
   className?: string;
@@ -35,6 +71,8 @@ export const StoryCard = ({
   onDelete,
   onArchive,
   onResume,
+  onSeatCards,
+  batchLabel,
   showPlayButton = true,
   size = "default",
   className = "",
@@ -65,7 +103,18 @@ export const StoryCard = ({
     info: size === "large" ? "text-sm" : "text-xs",
   };
 
-  const userPlayer = players.find((p: StoryPlayerEntry) => p.isCurrentUser);
+  // A story started for others is only the viewer's list entry: no seat of it is theirs
+  const codesStartedForOthers = getCodesStartedForOthers();
+  const startedForOthers = user
+    ? startedForOthersBy(story, user.id, codesStartedForOthers)
+    : false;
+  const primary = primaryAction(
+    storyCardAction(story, user?.id, codesStartedForOthers),
+    story.id,
+    onPlay,
+    onSeatCards
+  );
+  const progressLabel = storyProgressLabel(story);
 
   // Any seat's play counts, so a story others played never reads "Never played"
   const lastPlayed = storyLastPlayed(story);
@@ -85,17 +134,6 @@ export const StoryCard = ({
       {lastPlayed.kind === "never" && <p>Never played</p>}
     </div>
   );
-
-  const handlePlay = () => {
-    if (onPlay) {
-      const playCode =
-        userPlayer?.code ||
-        (players.filter((p: StoryPlayerEntry) => p.code).length === 1
-          ? players.find((p: StoryPlayerEntry) => p.code)?.code
-          : undefined);
-      onPlay(story.id, playCode);
-    }
-  };
 
   const handleDelete = () => {
     setIsConfirmDialogOpen(true);
@@ -140,15 +178,75 @@ export const StoryCard = ({
     return `Player ${playerNumber.trim()}`;
   };
 
+  // Archive, Delete and (archived) Resume, for the story's creator or a seat it shows
+  const showsActions =
+    (onDelete ||
+      (onArchive && user && !showArchivedContent) ||
+      (onResume && showArchivedContent)) &&
+    (story.creatorId === user?.id ||
+      (user &&
+        story.players.some(
+          (p) =>
+            p.userId === user.id &&
+            (showArchivedContent
+              ? p.status === "archived"
+              : p.status === "active")
+        )));
+  const deleteLabel = startedForOthers ? "Remove from My Stories" : "Delete story";
+
+  const renderActions = (iconClassName: string) =>
+    showsActions && (
+      <div className="flex gap-2">
+        {showArchivedContent && onResume && user && (
+          <Tooltip content="Resume story" position="top">
+            <button
+              onClick={handleResume}
+              className="text-green-600 hover:text-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 rounded p-1 flex items-center"
+              aria-label="Resume story"
+            >
+              <Icons.Refresh className={iconClassName} />
+            </button>
+          </Tooltip>
+        )}
+        {/* A story started for others has no seat of the viewer's to archive */}
+        {!showArchivedContent && onArchive && user && !startedForOthers && (
+          <Tooltip content="Archive story" position="top">
+            <button
+              onClick={handleArchive}
+              className="text-orange-600 hover:text-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 rounded p-1 flex items-center"
+              aria-label="Archive story"
+            >
+              <Icons.Download className={iconClassName} />
+            </button>
+          </Tooltip>
+        )}
+        {onDelete && (
+          <Tooltip content={deleteLabel} position="top">
+            <button
+              onClick={handleDelete}
+              className="text-red-600 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 rounded p-1 flex items-center"
+              aria-label={deleteLabel}
+            >
+              <Icons.Trash className={iconClassName} />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    );
+
   return (
     <>
       <ConfirmDialog
         isOpen={isConfirmDialogOpen}
         onClose={() => setIsConfirmDialogOpen(false)}
         onConfirm={confirmDelete}
-        title="Delete Story"
-        message="Are you sure you want to delete this story? This action cannot be undone."
-        confirmText="Delete"
+        title={startedForOthers ? "Remove from My Stories" : "Delete Story"}
+        message={
+          startedForOthers
+            ? "Remove this story from My Stories on this device? Its players keep their codes and can go on playing, and its seat cards stay available."
+            : "Are you sure you want to delete this story? This action cannot be undone."
+        }
+        confirmText={startedForOthers ? "Remove" : "Delete"}
         cancelText="Cancel"
       />
       <ConfirmDialog
@@ -165,19 +263,19 @@ export const StoryCard = ({
         source={imageSource}
         title={story.title}
         size={size}
-        onClick={showPlayButton && onPlay ? undefined : handlePlay}
+        onClick={showPlayButton && primary ? undefined : primary?.onClick}
         className={`${className} relative`}
       >
         <div className="hidden md:flex md:justify-between md:items-start mb-2">
           <h3 className={`${sizeClasses.title} text-primary-800 pr-2`}>
             {story.title}
           </h3>
-          {showPlayButton && onPlay && (
+          {showPlayButton && primary && (
             <PrimaryButton
-              onClick={handlePlay}
+              onClick={primary.onClick}
               className="ml-4 w-auto flex-shrink-0"
             >
-              Resume
+              {primary.label}
             </PrimaryButton>
           )}
         </div>
@@ -186,15 +284,18 @@ export const StoryCard = ({
           {story.title}
         </h3>
 
+        {batchLabel && (
+          <p className={`${sizeClasses.info} text-primary-600 -mt-1 mb-2`}>
+            {batchLabel}
+          </p>
+        )}
+
         <div className="flex flex-col gap-2 text-primary-500 mb-3">
           {/* Mobile layout - separate rows */}
           <div className="flex items-center justify-between sm:hidden">
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`${sizeClasses.info} font-semibold`}>
-                {typeof story.currentBeat === "number"
-                  ? `${story.currentBeat} / `
-                  : ""}
-                {story.maxTurns} turns
+                {progressLabel}
               </span>
               {story.difficultyLevel && (
                 <span className="flex items-center">
@@ -219,64 +320,14 @@ export const StoryCard = ({
             <span className={`${sizeClasses.info} text-primary-400`}>
               {playedLine}
             </span>
-            {(onDelete ||
-              (onArchive && user && !showArchivedContent) ||
-              (onResume && showArchivedContent)) &&
-              (story.creatorId === user?.id ||
-                (user &&
-                  story.players.some(
-                    (p) =>
-                      p.userId === user.id &&
-                      (showArchivedContent
-                        ? p.status === "archived"
-                        : p.status === "active")
-                  ))) && (
-                <div className="flex gap-2">
-                  {showArchivedContent && onResume && user && (
-                    <Tooltip content="Resume story" position="top">
-                      <button
-                        onClick={handleResume}
-                        className="text-green-600 hover:text-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 rounded p-1 flex items-center"
-                        aria-label="Resume story"
-                      >
-                        <Icons.Refresh className="h-5 w-5" />
-                      </button>
-                    </Tooltip>
-                  )}
-                  {!showArchivedContent && onArchive && user && (
-                    <Tooltip content="Archive story" position="top">
-                      <button
-                        onClick={handleArchive}
-                        className="text-orange-600 hover:text-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 rounded p-1 flex items-center"
-                        aria-label="Archive story"
-                      >
-                        <Icons.Download className="h-5 w-5" />
-                      </button>
-                    </Tooltip>
-                  )}
-                  {onDelete && (
-                    <Tooltip content="Delete story" position="top">
-                      <button
-                        onClick={handleDelete}
-                        className="text-red-600 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 rounded p-1 flex items-center"
-                        aria-label="Delete story"
-                      >
-                        <Icons.Trash className="h-5 w-5" />
-                      </button>
-                    </Tooltip>
-                  )}
-                </div>
-              )}
+            {renderActions("h-5 w-5")}
           </div>
 
           {/* Desktop/tablet layout - single row */}
           <div className="hidden sm:flex sm:items-center sm:justify-between">
             <div className="flex items-center flex-wrap gap-x-3 gap-y-1">
               <span className={`${sizeClasses.info} font-semibold`}>
-                {typeof story.currentBeat === "number"
-                  ? `${story.currentBeat} / `
-                  : ""}
-                {story.maxTurns} turns
+                {progressLabel}
               </span>
               {story.difficultyLevel && (
                 <span className="flex items-center">
@@ -302,81 +353,23 @@ export const StoryCard = ({
               />
             </div>
 
-            {(onDelete ||
-              (onArchive && user && !showArchivedContent) ||
-              (onResume && showArchivedContent)) &&
-              (story.creatorId === user?.id ||
-                (user &&
-                  story.players.some(
-                    (p) =>
-                      p.userId === user.id &&
-                      (showArchivedContent
-                        ? p.status === "archived"
-                        : p.status === "active")
-                  ))) && (
-                <div className="flex gap-2">
-                  {showArchivedContent && onResume && user && (
-                    <Tooltip content="Resume story" position="top">
-                      <button
-                        onClick={handleResume}
-                        className="text-green-600 hover:text-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 rounded p-1 flex items-center"
-                        aria-label="Resume story"
-                      >
-                        <Icons.Refresh className="h-4 w-4" />
-                      </button>
-                    </Tooltip>
-                  )}
-                  {!showArchivedContent && onArchive && user && (
-                    <Tooltip content="Archive story" position="top">
-                      <button
-                        onClick={handleArchive}
-                        className="text-orange-600 hover:text-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 rounded p-1 flex items-center"
-                        aria-label="Archive story"
-                      >
-                        <Icons.Download className="h-4 w-4" />
-                      </button>
-                    </Tooltip>
-                  )}
-                  {onDelete && (
-                    <Tooltip content="Delete story" position="top">
-                      <button
-                        onClick={handleDelete}
-                        className="text-red-600 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 rounded p-1 flex items-center"
-                        aria-label="Delete story"
-                      >
-                        <Icons.Trash className="h-4 w-4" />
-                      </button>
-                    </Tooltip>
-                  )}
-                </div>
-              )}
+            {renderActions("h-4 w-4")}
           </div>
         </div>
 
-        {showPlayButton && onPlay && (
-          <PrimaryButton onClick={handlePlay} className="w-full mb-3 md:hidden">
-            Resume
+        {showPlayButton && primary && (
+          <PrimaryButton onClick={primary.onClick} className="w-full mb-3 md:hidden">
+            {primary.label}
           </PrimaryButton>
         )}
 
         {players.length > 0 && (
           <div className="mt-3 flex flex-col gap-2">
             {sortedPlayers.map((player: StoryPlayerEntry) => {
-              const isMultiplayerStory = players.length > 1;
               const nameLabel = getPlayerCodeLabel(player);
               const nameFontSizeClass =
                 nameLabel.length >= 8 ? "text-xs sm:text-sm" : "text-sm";
-
-              const isSomeoneElsePending =
-                isMultiplayerStory &&
-                players.some(
-                  (p: StoryPlayerEntry) =>
-                    p.isPending && p.playerSlot !== player.playerSlot
-                );
-              const showWaiting =
-                isMultiplayerStory &&
-                !player.isPending &&
-                (player.isCurrentUser ? isSomeoneElsePending : true);
+              const seatStatus = seatStatusLabel(story, player);
 
               return (
                 <div
@@ -397,14 +390,12 @@ export const StoryCard = ({
                     )}
                   </span>
                   <div className="text-xs text-left w-[65px] sm:w-[70px]">
-                    {isMultiplayerStory &&
-                      player.isPending &&
-                      player.status === "active" && (
-                        <span className="text-yellow-600 font-semibold">
-                          Pending
-                        </span>
-                      )}
-                    {showWaiting && player.status === "active" && (
+                    {seatStatus === "Pending" && (
+                      <span className="text-yellow-600 font-semibold">
+                        Pending
+                      </span>
+                    )}
+                    {seatStatus === "Waiting" && (
                       <span className="text-primary-500 font-semibold">
                         Waiting
                       </span>
@@ -431,7 +422,7 @@ export const StoryCard = ({
               story,
               user.id,
               getAllUniqueCodesFromStorage(),
-              getCodesStartedForOthers()
+              codesStartedForOthers
             );
             if (codesToLink.length === 0) return null;
             return (

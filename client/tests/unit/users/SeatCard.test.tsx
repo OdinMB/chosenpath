@@ -13,6 +13,7 @@ const CARD: SeatCardData = {
   storyId: "story-1",
   storyTitle: "The Lighthouse",
   storyNumber: 4,
+  batchStart: null,
   seatNumber: 2,
   seatCount: 3,
   code: "AB12CD",
@@ -41,6 +42,25 @@ describe("SeatCard", () => {
 
     expect(accessibleText(html)).not.toMatch(/Seat \d/);
     expect(html).toContain('aria-label="Seat card, story 4, code AB12CD"');
+  });
+
+  it("prints no story number for a story started on its own", () => {
+    const html = renderMarkup(<SeatCard card={{ ...CARD, storyNumber: null }} />);
+
+    expect(accessibleText(html)).not.toMatch(/Story \d/);
+    expect(accessibleText(html)).toContain("Seat 2 of 3");
+    expect(html).toContain('aria-label="Seat card, seat 2 of 3, code AB12CD"');
+  });
+
+  it("prints when its batch started, where its World was started in more than one", () => {
+    const html = renderMarkup(
+      <SeatCard card={{ ...CARD, batchStart: "Dec 29, 2026, 9:00 AM" }} />
+    );
+
+    expect(accessibleText(html)).toContain("Started Dec 29, 2026, 9:00 AM");
+    expect(html).toContain(
+      'aria-label="Seat card, story 4, started Dec 29, 2026, 9:00 AM, seat 2 of 3, code AB12CD"'
+    );
   });
 
   it("names no audience or group", () => {

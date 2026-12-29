@@ -21,18 +21,22 @@ function seatLabel(card: SeatCardData): string | null {
 }
 
 /**
- * One printable seat card: the story's number and title, the seat (when the
- * story has more than one), the seat code, its join link and a QR code of the
+ * One printable seat card: the story's number (when it was started together
+ * with others) and title, when its batch started (when its World was started
+ * in more than one), the seat (when the story has more than one), the seat code, its join link and a QR code of the
  * link, both clickable. It never breaks across printed pages.
  */
 export function SeatCard({ card }: { card: SeatCardData }) {
   const seat = seatLabel(card);
+  const story = card.storyNumber === null ? null : `Story ${card.storyNumber}`;
+  const heading = [story, seat].filter(Boolean).join(" · ");
   return (
     <article
       className="break-inside-avoid flex items-center gap-4 p-4 bg-white border border-primary-200 rounded-lg print:rounded-none print:border-dashed print:border-gray-400"
       aria-label={[
         "Seat card",
-        `story ${card.storyNumber}`,
+        story?.toLowerCase(),
+        card.batchStart && `started ${card.batchStart}`,
         seat?.toLowerCase(),
         `code ${card.code}`,
       ]
@@ -60,13 +64,17 @@ export function SeatCard({ card }: { card: SeatCardData }) {
         />
       </a>
       <div className="min-w-0 space-y-1 font-lora">
-        <p className="text-xs uppercase tracking-wide text-primary-600">
-          Story {card.storyNumber}
-          {seat && ` · ${seat}`}
-        </p>
+        {heading && (
+          <p className="text-xs uppercase tracking-wide text-primary-600">
+            {heading}
+          </p>
+        )}
         <h3 className="text-sm font-medium text-primary-800 truncate">
           {card.storyTitle}
         </h3>
+        {card.batchStart && (
+          <p className="text-xs text-primary-600">Started {card.batchStart}</p>
+        )}
         <p className="font-mono text-2xl font-semibold tracking-widest text-primary-900">
           {card.code}
         </p>

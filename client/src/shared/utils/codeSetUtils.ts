@@ -146,6 +146,34 @@ export function addCodeSetStartedForOthers(codeSet: string[]): void {
 }
 
 /**
+ * Forgets a story on this device: drops every stored code set that holds any
+ * of its codes (a story can be stored more than once, or with other codes
+ * than it now lists), and the started-for-others marks of every code in them.
+ */
+export function forgetStoryCodes(storyCodes: string[]): void {
+  const storyCodeSet = new Set(storyCodes);
+  const existingCodeSets = getStoredCodeSets();
+  const dropped = existingCodeSets.filter((set) =>
+    set.some((code) => storyCodeSet.has(code))
+  );
+  if (dropped.length === 0) {
+    logger.warn("No stored code set holds the story's codes:", storyCodes);
+    return;
+  }
+  saveCodeSetsToStorage(existingCodeSets.filter((set) => !dropped.includes(set)));
+
+  const forgotten = new Set([...storyCodes, ...dropped.flat()]);
+  try {
+    localStorage.setItem(
+      STARTED_FOR_OTHERS_KEY,
+      JSON.stringify(getCodesStartedForOthers().filter((code) => !forgotten.has(code)))
+    );
+  } catch (error) {
+    logger.error("Error clearing the marks of forgotten codes", error);
+  }
+}
+
+/**
  * Removes a specific code set from localStorage.
  * @param {string[]} codeSetToRemove - The code set to remove.
  */
