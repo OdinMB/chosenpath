@@ -3,18 +3,34 @@ import { Logger } from "../../shared/logger";
 import { TemplateMetadata } from "core/types";
 import { groupTagsByCategories } from "../../resources/templates/tagCategories";
 import { templateCache } from "../../resources/templates/templateCache";
+import { TurnsBandId, turnsBandById } from "../utils/libraryFilters";
 
 export interface LibraryLoaderData {
   templates: TemplateMetadata[];
   tagCategories: Record<string, string[]>;
   initialTags: string[];
   initialPlayerCount: number | null;
+  /** The search text from `?q=`, as given; empty when there is none */
+  initialQuery: string;
+  /** The story-length band from `?turns=`; null when missing or unknown */
+  initialTurns: TurnsBandId | null;
   /**
    * The templates couldn't be fetched (and none were cached), so an empty list
    * means "not loaded", not "nothing matches"
    */
   loadFailed: boolean;
 }
+
+/** The filters of a page whose URL's filters aren't read */
+const NO_URL_FILTERS = {
+  initialTags: [],
+  initialPlayerCount: null,
+  initialQuery: "",
+  initialTurns: null,
+} satisfies Pick<
+  LibraryLoaderData,
+  "initialTags" | "initialPlayerCount" | "initialQuery" | "initialTurns"
+>;
 
 /**
  * Loader for the library page and welcome screen
@@ -53,8 +69,7 @@ export async function libraryLoader({
       return {
         templates,
         tagCategories: {},
-        initialTags: [],
-        initialPlayerCount: null,
+        ...NO_URL_FILTERS,
         loadFailed: false,
       };
     }
@@ -93,6 +108,8 @@ export async function libraryLoader({
       tagCategories,
       initialTags,
       initialPlayerCount,
+      initialQuery: url.searchParams.get("q") ?? "",
+      initialTurns: turnsBandById(url.searchParams.get("turns"))?.id ?? null,
       loadFailed: false,
     };
   } catch (error) {
@@ -103,8 +120,7 @@ export async function libraryLoader({
     return {
       templates: [],
       tagCategories: {},
-      initialTags: [],
-      initialPlayerCount: null,
+      ...NO_URL_FILTERS,
       loadFailed: true,
     };
   }

@@ -33,7 +33,18 @@ const libraryWithFilters: LibraryLoaderData = {
   tagCategories: { Genre: ["Fantasy", "Sci-Fi"], Mood: ["Cozy"] },
   initialTags: ["Fantasy"],
   initialPlayerCount: 2,
+  initialQuery: "",
+  initialTurns: null,
   loadFailed: false,
+};
+
+// /library?q=rome&turns=short
+const libraryWithSearch: LibraryLoaderData = {
+  ...libraryWithFilters,
+  initialTags: [],
+  initialPlayerCount: null,
+  initialQuery: "rome",
+  initialTurns: "short",
 };
 
 // What the loader returns when the templates couldn't be fetched
@@ -42,6 +53,8 @@ const libraryThatFailedToLoad: LibraryLoaderData = {
   tagCategories: {},
   initialTags: [],
   initialPlayerCount: null,
+  initialQuery: "",
+  initialTurns: null,
   loadFailed: true,
 };
 
@@ -141,6 +154,62 @@ describe("LibraryBrowser filters", () => {
     ["Cozy", "false"],
   ])("marks the %s tag chip pressed=%s", (tag, pressed) => {
     expect(attribute(tagChip(renderMarkup(<LibraryBrowser />), tag), "aria-pressed")).toBe(pressed);
+  });
+});
+
+describe("LibraryBrowser search and story length", () => {
+  it("has a labelled search field, filled from the URL", () => {
+    mockLoaderData = libraryWithSearch;
+
+    const html = renderMarkup(<LibraryBrowser />);
+
+    const input = openingTag(html, "input", "type", "search");
+    const id = attribute(input, "id");
+    expect(id).toBeTruthy();
+    expect(openingTag(html, "label", "for", id!)).not.toBe("");
+    expect(accessibleText(html)).toContain("Search Worlds");
+    expect(attribute(input, "value")).toBe("rome");
+    expect(openingTag(html, "div", "role", "search")).not.toBe("");
+  });
+
+  it("shows the search field even while the filter panel is closed", () => {
+    mockShowFilters = false;
+
+    const html = renderMarkup(<LibraryBrowser />);
+
+    expect(openingTag(html, "input", "type", "search")).not.toBe("");
+  });
+
+  it("offers the story-length bands in turns and marks the one from the URL as pressed", () => {
+    mockLoaderData = libraryWithSearch;
+
+    const html = renderMarkup(<LibraryBrowser />);
+
+    expect(attribute(tagChip(html, "Up to 10 turns"), "aria-pressed")).toBe("true");
+    expect(attribute(tagChip(html, "11–20 turns"), "aria-pressed")).toBe("false");
+    expect(attribute(tagChip(html, "21\\+ turns"), "aria-pressed")).toBe("false");
+    expect(openingTag(html, "button", "aria-label", "Remove story length filter")).not.toBe("");
+    expect(accessibleText(html)).not.toMatch(/minute/i);
+  });
+
+  it("offers to share the library when only a search is set", () => {
+    mockLoaderData = { ...libraryWithSearch, initialTurns: null };
+
+    const html = renderMarkup(<LibraryBrowser />);
+
+    expect(openingTag(html, "button", "aria-label", "Share current filters")).not.toBe("");
+    expect(buttonsIn(html)).toContain("Clear all");
+  });
+
+  it("names the search and offers to clear it when nothing matches it", () => {
+    mockLoaderData = libraryWithSearch;
+    mockFilteredTemplates = [];
+
+    const text = accessibleText(renderMarkup(<LibraryBrowser />));
+
+    expect(text).toContain(NO_MATCHES_TITLE);
+    expect(text).toContain("No Worlds match “rome”");
+    expect(buttonsIn(renderMarkup(<LibraryBrowser />))).toContain("Clear Search");
   });
 });
 
