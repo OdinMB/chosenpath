@@ -24,10 +24,10 @@ export function PendingPlayers({
   }
 
   return (
-    <div className="rounded-lg bg-white p-3 border border-primary-100 shadow-md">
+    <div role="status" className="rounded-lg bg-white p-3 border border-primary-100 shadow-md">
       {showLoadingSpinner && (
         <div className="flex items-center gap-2">
-          <div className="animate-spin h-4 w-4 rounded-full border-2 border-primary-100 border-t-accent border-r-secondary"></div>
+          <div aria-hidden="true" className="animate-spin h-4 w-4 rounded-full border-2 border-primary-100 border-t-accent border-r-secondary"></div>
           <p className="text-sm text-primary-700">
             {isCharacterSelectionPhase
               ? "Waiting for all players to select characters..."

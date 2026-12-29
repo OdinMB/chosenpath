@@ -1,11 +1,14 @@
-import React, { useRef, useEffect } from "react";
+import React, { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icons } from "./Icons";
+import { useDialogFocus } from "./useDialogFocus";
 
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  /** The dialog's name for screen readers when it shows no title */
+  ariaLabel?: string;
   children: React.ReactNode;
   className?: string;
   width?: "sm" | "md" | "lg" | "xl" | "2xl" | "5xl" | "full";
@@ -21,6 +24,7 @@ export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
   title,
+  ariaLabel,
   children,
   className = "",
   width = "md",
@@ -31,21 +35,16 @@ export const Modal: React.FC<ModalProps> = ({
   headerImageAlt = "",
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleEscapeKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleEscapeKey);
-    return () => {
-      document.removeEventListener("keydown", handleEscapeKey);
-    };
-  }, [isOpen, onClose]);
+  const titleId = useId();
+  useDialogFocus(modalRef, isOpen, onClose);
 
   if (!isOpen) return null;
+
+  // The title bar shows the title; a header image takes its place
+  const showsTitle = Boolean(title) && !headerImageSrc;
+  const name = showsTitle
+    ? { "aria-labelledby": titleId }
+    : { "aria-label": title || ariaLabel || undefined };
 
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (closeOnBackdropClick && e.target === e.currentTarget) {
@@ -73,7 +72,11 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={modalRef}
-        className={`relative bg-white rounded-lg shadow-xl w-full ${widthClasses[width]} ${className}`}
+        role="dialog"
+        aria-modal="true"
+        {...name}
+        tabIndex={-1}
+        className={`relative bg-white rounded-lg shadow-xl w-full focus:outline-none ${widthClasses[width]} ${className}`}
       >
         {headerImageSrc ? (
           <div className="relative w-full overflow-hidden rounded-t-lg">
@@ -95,7 +98,11 @@ export const Modal: React.FC<ModalProps> = ({
         ) : (
           (title || showCloseButton) && (
             <div className="flex justify-between items-center p-4 border-b">
-              {title && <h2 className="text-lg font-medium">{title}</h2>}
+              {title && (
+                <h2 id={titleId} className="text-lg font-medium">
+                  {title}
+                </h2>
+              )}
               {showCloseButton && (
                 <button
                   onClick={onClose}

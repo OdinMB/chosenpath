@@ -47,7 +47,7 @@ export function NotificationDisplay() {
   };
 
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-4 max-w-md">
+    <div aria-live="polite" className="fixed top-4 right-4 z-50 space-y-4 max-w-md">
       {notifications.map((notification) => (
         <div
           key={notification.id}

@@ -111,6 +111,7 @@ export function FeedbackModal({
       <Modal
         isOpen={true}
         onClose={onClose}
+        ariaLabel="Thank You!"
         width="md"
         className="font-lora"
         showCloseButton={false}

@@ -255,6 +255,7 @@ export const StoryImage: React.FC<StoryImageProps> = ({
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        ariaLabel={alt}
         width="2xl"
         className="max-h-[90vh]"
         fullScreen={true}

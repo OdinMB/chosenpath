@@ -123,7 +123,9 @@ export const NextBeatPlaceholder: React.FC<NextBeatPlaceholderProps> = ({
           </h1>
         )}
 
-        {isWriting && <LoadingSpinner size="large" message="" />}
+        {isWriting && (
+          <LoadingSpinner size="large" message="" label="Writing the story..." />
+        )}
 
         {/* Only show pending players list when there are actually pending players */}
         {hasPendingPlayers && (
