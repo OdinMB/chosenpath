@@ -6,6 +6,7 @@ import {
   StoryDbOverviewItem,
 } from "server/stories/StoryDbService.js";
 import { AdminStoriesListItem } from "core/types/story.js";
+import { deleteStoryEverywhere } from "./storyDeletion.js";
 
 export class AdminStoryService {
   /**
@@ -113,35 +114,18 @@ export class AdminStoryService {
   }
 
   /**
-   * Delete a story
+   * Delete a story everywhere (storyDeletion.ts): a database failure throws;
+   * a folder that could not be removed is only logged.
    */
   async deleteStory(storyId: string): Promise<void> {
     Logger.AdminService.log(`Deleting story (DB and files): ${storyId}`);
     try {
-      // Step 1: Delete database entries (story and associated players)
-      // This is done first so if file deletion fails, we don't have orphaned DB entries.
-      // If DB deletion fails, we don't attempt file deletion.
-      await storyDbService.deleteStoryWithPlayers(storyId);
+      const { filesDeleted } = await deleteStoryEverywhere(storyId);
       Logger.AdminService.log(
-        `Successfully deleted DB entries for story: ${storyId}`
+        filesDeleted
+          ? `Successfully deleted story: ${storyId}`
+          : `Deleted story ${storyId} from the database; its folder is left`
       );
-
-      // Step 2: Delete story directory from file system
-      try {
-        await storyRepository.deleteStory(storyId); // This deletes the directory
-        Logger.AdminService.log(
-          `Successfully deleted story directory from file system: ${storyId}`
-        );
-      } catch (fileError) {
-        // Log the error, but don't let it hide a successful DB deletion.
-        // The overall operation might be considered partially successful or require manual cleanup for files.
-        Logger.AdminService.error(
-          `Failed to delete story directory for ${storyId} after DB deletion. Manual cleanup may be required.`,
-          fileError
-        );
-        // Optionally, re-throw or handle as a more critical failure if strict consistency is paramount.
-        // For now, we'll consider DB deletion the more critical part for data integrity.
-      }
     } catch (error) {
       Logger.AdminService.error(
         `Failed to delete story ${storyId} (DB or files):`,

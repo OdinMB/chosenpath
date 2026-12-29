@@ -2,6 +2,7 @@ import { getDb } from "../shared/db.js";
 import { Logger } from "../shared/logger.js";
 import { withTransaction } from "../shared/withTransaction.js";
 import { PlayerSlot } from "core/types/index.js";
+import type { RetentionCandidate } from "./storyRetention.js";
 
 // Interface for player info retrieved from DB
 export interface StoryPlayerDbInfo {
@@ -478,6 +479,70 @@ class StoryDbService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Deletes the story and its seats only if it is still inactive as of the
+   * cutoff: its updated_at and every seat's last_played_at at or before it.
+   * The check and the delete are one statement, so a seat opened while the
+   * retention job runs keeps its story. Returns whether it was deleted.
+   */
+  async deleteStoryIfInactive(storyId: string, cutoff: number): Promise<boolean> {
+    return withTransaction(getDb(), async (client) => {
+      const deleted = await client.query(
+        `DELETE FROM stories s
+         WHERE s.id = $1 AND s.updated_at <= $2
+           AND NOT EXISTS (
+             SELECT 1 FROM story_players sp
+             WHERE sp.story_id = s.id AND sp.last_played_at > $2
+           )`,
+        [storyId, cutoff]
+      );
+      if (deleted.rowCount === 0) return false;
+      // ON DELETE CASCADE removes them already; explicit, as deleteStoryWithPlayers
+      await client.query("DELETE FROM story_players WHERE story_id = $1", [storyId]);
+      return true;
+    });
+  }
+
+  /**
+   * A seat of the story was opened or rejoined: moves updated_at, the
+   * story's last activity (storyRetention.ts), and its place in the story lists.
+   */
+  async recordStoryOpened(storyId: string): Promise<void> {
+    await getDb().query("UPDATE stories SET updated_at = $1 WHERE id = $2", [
+      Date.now(),
+      storyId,
+    ]);
+  }
+
+  /**
+   * Stories whose updated_at is at or before the cutoff, oldest first, with
+   * the latest time any of their seats was played (storyRetention.ts).
+   */
+  async listRetentionCandidates(
+    cutoff: number,
+    limit: number
+  ): Promise<RetentionCandidate[]> {
+    const result = await getDb().query<{
+      id: string;
+      updated_at: string;
+      latest_seat_at: string | null;
+    }>(
+      `SELECT s.id, s.updated_at, MAX(sp.last_played_at) AS latest_seat_at
+       FROM stories s
+       LEFT JOIN story_players sp ON sp.story_id = s.id
+       WHERE s.updated_at <= $1
+       GROUP BY s.id, s.updated_at
+       ORDER BY s.updated_at ASC
+       LIMIT $2`,
+      [cutoff, limit]
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      updatedAt: Number(row.updated_at),
+      latestSeatAt: row.latest_seat_at === null ? null : Number(row.latest_seat_at),
+    }));
   }
 
   async updateStoryGeneratedDetails(

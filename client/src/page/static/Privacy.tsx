@@ -67,11 +67,13 @@ export function Privacy() {
                 The stories you play and the Worlds you build are stored on our
                 server, so that you and your co-players can come back to them.
                 That includes your premise, your choices, anything you write
-                about yourself, and the text and images the AI made. We keep
-                them until they are deleted, and the people who run Chosen Path
-                can read them, for example to fix a problem or to review a World
-                before it goes into the public library. To have a story, a World
-                or your account deleted, email us at{" "}
+                about yourself, and the text and images the AI made. A story
+                that nobody has played or opened for 180 days is deleted
+                automatically, together with its images. Worlds are kept until
+                they are deleted. The people who run Chosen Path can read your
+                stories and Worlds, for example to fix a problem or to review a
+                World before it goes into the public library. To have a story, a
+                World or your account deleted sooner, email us at{" "}
                 <a
                   href="mailto:hello@chosenpath.ai"
                   className="text-primary-600 hover:text-primary-800 underline"
