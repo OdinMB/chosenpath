@@ -57,6 +57,30 @@ describe("libraryLoader", () => {
     expect(data.initialPlayerCount).toBe(2);
   });
 
+  it("reads the search text and the story-length band from the URL", async () => {
+    getPublishedTemplates.mockResolvedValue([
+      templateMetadata("lighthouse", 1, 2, ["Fantasy"]),
+    ]);
+
+    const data = await loadLibrary("/library?q=climate%20ethics&turns=medium");
+
+    expect(data.initialQuery).toBe("climate ethics");
+    expect(data.initialTurns).toBe("medium");
+  });
+
+  it("starts with no search and no story length when the URL has none, or an unknown band", async () => {
+    getPublishedTemplates.mockResolvedValue([
+      templateMetadata("lighthouse", 1, 2, ["Fantasy"]),
+    ]);
+
+    const plain = await loadLibrary("/library?tags=Fantasy&players=2");
+    const unknownBand = await loadLibrary("/library?turns=endless");
+
+    expect(plain.initialQuery).toBe("");
+    expect(plain.initialTurns).toBeNull();
+    expect(unknownBand.initialTurns).toBeNull();
+  });
+
   it("does not mark an empty library that loaded as failed", async () => {
     getPublishedTemplates.mockResolvedValue([]);
 
