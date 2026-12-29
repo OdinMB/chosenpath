@@ -94,9 +94,14 @@ export function ForEducators() {
       question: "Is this complicated to set up?",
       answer: (
         <>
-          Not at all! Simply share a story link with your learners — they can
-          play immediately on their mobile phones, tablets, or computers. No
-          accounts or downloads required. To customize your stories, our{" "}
+          Not at all! Learners play on their mobile phones, tablets, or
+          computers, with no accounts or downloads. For a class, start several
+          stories at once and hand out seat cards (see "Can I run this with a
+          whole class?" below). Sharing a World's link suits a few people, not
+          a class on one school network: without signing in, only a couple of
+          stories can start from the same network in a short time. To
+          customize your
+          stories, our{" "}
           <a href="/users/signin" className="text-link">
             World-building interface
           </a>{" "}
