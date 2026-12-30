@@ -2,6 +2,11 @@ Smaller commits!
 
 # NEXT
 
+- 3: a teacher can see how each class story ended (a read-only view of the ending and each seat's path, without taking a seat)
+- 1: join links on the seat-cards page don't link a student's seat to the signed-in creator who clicks one
+- 1: archive for stories started for others (needs a stored field; today only Remove from My Stories)
+- 3: harness hardening: stop processes on crash/SIGHUP and register the database before waiting; drop the real environment from the harness process (launcher re-exec); real-browser test that off-port requests are blocked; per-run database password; only literal 127.0.0.1; the model-fake test must not load server/.env; content-based "nothing written outside --out" check; fake writes sacrifice/reward choices; fix the mobile My Stories wait; group-to-end journey
+- 10: classroom step 2: one class code that groups students into stories of the same World and settings, capped per code; images and bigger caps for facilitators the owner grants
 - 4: in pre-defined worlds, stories can have their first beat for each identity/background combination pre-defined, such that there are never any waiting times for the player.
 - 4: custom rules for templates/stories (rename setting rules) for things like "all options must always be git commands", "no challenge threads ever", etc.
 - 3: setting options: how much text per beat (paragraphs, level of detail per paragraph?)
@@ -43,6 +48,11 @@ Details: DOCS/2026-09-26_gpt6-text-eval/2026-10-02_status.md (sections 4-6, 9) a
 # BETTER EXPERIENCE
 
 Focus: Text/Images, English, Multiplayer
+
+- 3: a choice's effect is visible during play without opening the collapsed details panel
+- 2: "Browse learning stories" on the Educators page opens the library filtered by the Learning tag (needs published Worlds carrying that tag)
+- 1: the World editor's Basic Info tab and story setup describe the "Mixed" game mode the same way
+- 1: library search announces the result count and keeps focus after Clear
 
 - 10: More (multiplayer) templates (try to make 1-3 players work)
 - 4: for templates: additional images that are not attached to a story element
@@ -119,6 +129,10 @@ Would you like me to help you set up the initial Expo universal app structure an
 
 # TECHNICALITIES
 
+- 2: refresh .context/storage.md and deployment.md for scheduled jobs, story retention, withTransaction and the SCHEDULED_JOBS / STORY_RETENTION_DRY_RUN switches
+- 1: CLAUDE.md points to a missing .context/style-guide.md (the style guide is .context/ui.md)
+- 2: unused permission helpers in auth and template middleware look enforced but aren't; remove or wire up
+- 1: the server marks every seat pending after the final beat
 - 1: Track story elements that a player has NOT been introduced to yet (don't show in ClientState)
 - 2: refactor templateRoutes -> route + AdminTemplateService + shared TemplateService
 - Retry mechanism for queue actions
