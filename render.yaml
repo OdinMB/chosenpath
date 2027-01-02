@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+#
+# Render blueprint for the two services behind chosenpath.ai.
+#
+# NOT CONNECTED, AND NOT READY TO CONNECT. Both services were made by hand and
+# their settings live in Render's dashboard. Connecting this file makes its
+# values overwrite the dashboard's. Every value marked FROM-EXPORT is unknown
+# here and has to come from Render's own export of the running services; until
+# then the file is invalid on purpose, so Render can't apply it. The steps are
+# in .context/deployment.md, "Render blueprint".
+#
+# Runtimes: the API is a native Node service, the client a static site. Neither
+# needs a system package, so there is no Dockerfile.
+#
+# Left out on purpose:
+# - The database. No `databases:` and no `fromDatabase`: a near miss on its name
+#   could create a second, empty one. The DB_* values stay in the dashboard.
+# - Values of secrets and of anything that differs per host: `sync: false`.
+# - Optional variables whose unset default is what production should run on.
+#   They and their reasons are listed in the test. A variable that is set in the
+#   dashboard but missing here keeps its value.
+# - VITE_* on the static site: unset, the client calls https://api.chosenpath.ai.
+# - NODE_VERSION: Render takes Node from server/package.json `engines` today.
+#
+# server/tests/unit/deploy/renderBlueprint.test.ts holds this file to the code.
+
+projects:
+  - name: chosenpath
+    environments:
+      - name: production
+        services:
+          # API and game server: api.chosenpath.ai
+          - type: web
+            # Must match the running service's name exactly. Any other name
+            # creates a second service without the stories.
+            name: FROM-EXPORT
+            runtime: node
+            region: FROM-EXPORT
+            plan: FROM-EXPORT
+            branch: main
+            # The repository has no CI, so `checksPass` would never deploy.
+            autoDeployTrigger: FROM-EXPORT
+            rootDir: FROM-EXPORT
+            buildCommand: FROM-EXPORT
+            startCommand: FROM-EXPORT
+            healthCheckPath: FROM-EXPORT
+            # A service with a disk runs on one instance only.
+            numInstances: 1
+            maxShutdownDelaySeconds: FROM-EXPORT
+            domains:
+              - api.chosenpath.ai
+            # Off since 2026-10-26: a second way in would let a visitor forge
+            # their address (.context/deployment.md, "Client address").
+            renderSubdomainPolicy: disabled
+            # Holds every story, every World and their images. The size can
+            # grow, never shrink; left out, Render assumes 10 GB.
+            disk:
+              name: FROM-EXPORT
+              mountPath: /data
+              sizeGB: FROM-EXPORT
+            envVars:
+              - key: NODE_ENV
+                value: production
+              # Proxies in front of the app, measured 2026-10-26.
+              - key: TRUST_PROXY
+                value: "2"
+              - key: DB_HOST
+                sync: false
+              - key: DB_PORT
+                sync: false
+              - key: DB_DATABASE
+                sync: false
+              - key: DB_USER
+                sync: false
+              - key: DB_PASSWORD
+                sync: false
+              - key: JWT_SECRET
+                sync: false
+              - key: OPENAI_API_KEY
+                sync: false
+              - key: MAILJET_API_KEY
+                sync: false
+              - key: MAILJET_SECRET_KEY
+                sync: false
+              - key: NTFY_TOPIC
+                sync: false
+              - key: NTFY_TOKEN
+                sync: false
+
+          # Client: chosenpath.ai (www redirects to it)
+          - type: web
+            name: FROM-EXPORT
+            runtime: static
+            branch: main
+            autoDeployTrigger: FROM-EXPORT
+            rootDir: FROM-EXPORT
+            buildCommand: FROM-EXPORT
+            staticPublishPath: FROM-EXPORT
+            domains:
+              - chosenpath.ai
+            renderSubdomainPolicy: FROM-EXPORT
+            routes:
+              # Every address without a file of its own is the single-page app.
+              - type: rewrite
+                source: /*
+                destination: /index.html

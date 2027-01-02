@@ -22,6 +22,29 @@ Keep TypeScript upgrades deliberate: bump it in the lockfile and check the build
 
 The tsconfigs carry no `baseUrl`, and `paths` are relative to each tsconfig file. tsc-alias only enables its `base-url` replacer when `baseUrl` is set, and that replacer is what rewrites `core/*` imports to the copied `dist/core/`. `server/tsconfig.json` turns it on explicitly (`"tsc-alias": { "replacers": { "base-url": { "enabled": true } } }`). If you remove that, the server's `core/*` imports stay bare in `dist` and the server fails at startup.
 
+### Render blueprint
+
+`render.yaml` describes both services in one Render project called chosenpath. **It is not connected** (2027-01-02): both services were made by hand, and the dashboard holds their settings. Values marked `FROM-EXPORT` are not known in the repository; they keep the file invalid, so Render can't apply it, and keep one check of `server/tests/unit/deploy/renderBlueprint.test.ts` failing, so the file can't land unnoticed. Facts below are from Render's docs (blueprint-spec, infrastructure-as-code, disks, projects; read 2027-01-02), none tried here.
+
+What connecting does:
+
+- Render matches a service by name. A name that doesn't match creates a second service; one without the stories' disk, in the API's case.
+- A setting in the file overwrites the dashboard's. Left out, these keep their value: plan, number of instances, deploy trigger, `onrender.com` switch, variables, headers and routes. A build filter and pull-request previews are cleared if left out. For the health check, domains, commands and disk the docs don't say, so the file names them all.
+- **Disk.** Its name and mount path can be changed by the file; its size can grow but never shrink, and a missing size means 10 GB. The docs don't say what happens to the data when the mount path changes, or when a service that has a disk gets a file without one. Keep name, path and size exactly as they run. Render takes a snapshot every 24 hours and keeps it seven days; a restore loses everything written since.
+- Both services redeploy. The API has a disk, so it is down for a moment and running games reconnect.
+- Services listed under a project move into it. Never list one in two places, and never delete a Render project that still holds a service: that deletes the service.
+
+To finish and connect it:
+
+1. The owner selects both services in Render, **not the database**, clicks Generate Blueprint and pastes the result, which lists variables by name without values. Also needed if the export lacks them: the disk's name, mount path and size, header and route rules, build filter, previews.
+2. Replace every `FROM-EXPORT`. The export wins over anything assumed here, `/data`, the domains, `NODE_ENV` and `TRUST_PROXY` included. A variable in the export but not in the file is added as `sync: false`; one in the file but not in the export is checked with the owner, and taken out if it is optional.
+3. All tests pass; the file goes to `main`. This alone changes nothing on Render but deploys the code as usual.
+4. The owner takes a copy of the stories' disk, or checks that a snapshot from today exists.
+5. Connect with Render's command-line tool (2.44 or later), which shows the changes before making them (the blueprint commands are early access, so check `--help` first): `render blueprints create --existing-resources adopt --auto-sync=false`, then `render blueprints plan <id>`. Without `adopt`, Render makes copies with a suffix. **Go on only if the plan updates two services, creates none, and doesn't touch the disk.** Then `render blueprints approve <id>`.
+6. Check `https://api.chosenpath.ai/health`, an old story, a World's cover, a login, and the address count on `/admin/system`. Compare each variable and the disk with the export. Turn auto-sync on only after that, and record here that the blueprint is connected and since when.
+
+Once connected, the file is the place to change a setting it names: a change in the dashboard is overwritten at the next sync. Secrets stay in the dashboard. A variable added to the file later as `sync: false` has to be set there by hand.
+
 ### Node version
 
 `server/package.json` `engines` is the only Node pin (no `.nvmrc`, `.node-version`, Dockerfile or CI), and Render picks its Node from it unless a `NODE_VERSION` variable is set in the dashboard. The floor is `>=22.23.4 <23` since 2026-10-23: Node carries its own root CA list, and 22.23.4 is the first 22.x without "emSign ECC Root CA - G3", removed after the October 2026 eMudhra key compromise (checked: `tls.rootCertificates` holds it in 20.20.2 and 22.22.0, not in 22.23.4). Node 20 is end-of-life and still carries it. Moving to 24.x needs 24.22.1 or later for the same reason.
@@ -48,7 +71,7 @@ Express's `trust proxy` gets the same count (`true` when unset), which now gover
 
 To measure it:
 
-- Deploy with it unset, sign in as an admin and open `/admin/system` on chosenpath.ai (which calls api.chosenpath.ai), once from home and once from a phone on mobile data. The page sends a second request with the forged entry `203.0.113.7` and names the count it reaches (`client/src/admin/system/clientAddressVerdict.ts`). Set that number on Render's Environment page. There is no `render.yaml`, so the dashboard holds the value, and saving it redeploys.
+- Deploy with it unset, sign in as an admin and open `/admin/system` on chosenpath.ai (which calls api.chosenpath.ai), once from home and once from a phone on mobile data. The page sends a second request with the forged entry `203.0.113.7` and names the count it reaches (`client/src/admin/system/clientAddressVerdict.ts`). Set that number on Render's Environment page. Until the blueprint is connected ("Render blueprint" above), the dashboard holds the value, and saving it redeploys; the same number stands in `render.yaml`.
 - The second path: the service's own `*.onrender.com` address bypasses any proxy on the custom domain. The browser check can't reach it, because the auth cookie is scoped to `.chosenpath.ai`. Measure it with `curl`: `GET /admin/system/connection` on the `onrender.com` address with an admin's `authToken` cookie and `X-Forwarded-For: 203.0.113.7`, then read `candidates`: the lowest `hops` whose `address` is `203.0.113.7`, minus one, is that path's count. Sign out afterwards to invalidate that session.
 - If the two paths give different counts, no single count is right for both: the higher lets a caller on the shorter path forge their address, the lower puts every visitor on the longer path in one bucket. Remove the extra path (disabling the default `onrender.com` domain is an option, not verified), or use the lower count only where the longer path carries no real visitors.
 
@@ -65,7 +88,7 @@ The static site's build variables `VITE_WS_SERVER_URL` and `VITE_API_URL` (`clie
 
 ### Owner alerts (ntfy)
 
-The server pushes owner alerts to the owner's phone through ntfy (`.context/owner-alerts.md`). Three variables, set in the Render dashboard (there is no `render.yaml`; saving one redeploys), listed in `server/env.example`:
+The server pushes owner alerts to the owner's phone through ntfy (`.context/owner-alerts.md`). Three variables, set in the Render dashboard (saving one redeploys), listed in `server/env.example`:
 
 - `NTFY_TOPIC`: the topic the phone subscribes to. Unset, nothing pushes and the alerts are only recorded for `/admin/notices`. A secret: the project prefix plus about 20 random letters and digits.
 - `NTFY_TOKEN`: an ntfy access token, sent as a Bearer header. Optional for an unreserved topic; needed for a reserved one. Set it on the owner's Supporter account. A secret.
