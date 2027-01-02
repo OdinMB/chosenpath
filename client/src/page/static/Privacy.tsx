@@ -32,10 +32,13 @@ export function Privacy() {
 
           <div className="my-6">
             <img
-              src="/no-cookies_medium.jpeg"
-              alt="No cookies policy"
+              src="/no-ad-cookies_medium.jpeg"
+              alt='Shelves of cakes and pies around a framed sign: "No ad cookies"'
               className="w-full rounded-lg object-cover"
             />
+            <p className="mt-2 text-sm text-primary-600">
+              We set two cookies: one keeps forms safe, one keeps you signed in.
+            </p>
           </div>
 
           <h2 className="text-lg font-montserrat font-semibold mt-6 mb-3 text-primary-700">

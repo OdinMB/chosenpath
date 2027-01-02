@@ -20,6 +20,15 @@ describe("Privacy", () => {
     );
   });
 
+  it("says which cookies the site sets", () => {
+    const html = renderMarkup(<Privacy />);
+
+    expect(accessibleText(html)).toContain(
+      "We set two cookies: one keeps forms safe, one keeps you signed in."
+    );
+    expect(html).not.toContain("No cookies policy");
+  });
+
   it("names Pirsch, says it fingerprints, and how not to be counted", () => {
     const text = accessibleText(renderMarkup(<Privacy />));
 
