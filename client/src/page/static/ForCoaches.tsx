@@ -121,8 +121,8 @@ export function ForCoaches() {
           data under a data processing agreement and doesn't use it for
           training. Stories and Worlds are
           stored on the site, where the operator can open them; write to{" "}
-          <a href="mailto:hello@chosenpath.ai" className="text-link">
-            hello@chosenpath.ai
+          <a href="mailto:mail@chosenpath.ai" className="text-link">
+            mail@chosenpath.ai
           </a>{" "}
           to have one deleted.
           {"\n\n"}
@@ -253,7 +253,7 @@ export function ForCoaches() {
           <p className="text-xl mb-6 text-primary-700">
             We'd like to find out what this brings to coaching. Try it with a
             client and{" "}
-            <a href="mailto:hello@chosenpath.ai" className="text-link">
+            <a href="mailto:mail@chosenpath.ai" className="text-link">
               tell us what happened
             </a>{" "}
             (no names or client details, please).

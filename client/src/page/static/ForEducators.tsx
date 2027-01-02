@@ -226,7 +226,7 @@ export function ForEducators() {
           <p className="text-xl mb-6 text-primary-700">
             We'd like to find out what this brings to learning. Try it with
             your learners and{" "}
-            <a href="mailto:hello@chosenpath.ai" className="text-link">
+            <a href="mailto:mail@chosenpath.ai" className="text-link">
               tell us what happened
             </a>
             .

@@ -62,10 +62,10 @@ export function Privacy() {
                 World before it goes into the public library. To have a story, a
                 World or your account deleted sooner, email us at{" "}
                 <a
-                  href="mailto:hello@chosenpath.ai"
+                  href="mailto:mail@chosenpath.ai"
                   className="text-primary-600 hover:text-primary-800 underline"
                 >
-                  hello@chosenpath.ai
+                  mail@chosenpath.ai
                 </a>
                 .
               </p>
@@ -134,10 +134,10 @@ export function Privacy() {
                   counted, switch on "Do Not Track" in your browser, or email us
                   at{" "}
                   <a
-                    href="mailto:hello@chosenpath.ai"
+                    href="mailto:mail@chosenpath.ai"
                     className="text-primary-600 hover:text-primary-800 underline"
                   >
-                    hello@chosenpath.ai
+                    mail@chosenpath.ai
                   </a>
                   .
                 </p>

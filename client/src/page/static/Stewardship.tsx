@@ -84,10 +84,10 @@ export function Stewardship() {
               <p className="text-sm text-primary-600">
                 Need non-AGPL terms? Contact the maintainer at{" "}
                 <a
-                  href="mailto:hello@chosenpath.ai"
+                  href="mailto:mail@chosenpath.ai"
                   className="text-primary-600 hover:text-primary-800 underline"
                 >
-                  hello@chosenpath.ai
+                  mail@chosenpath.ai
                 </a>{" "}
                 to discuss licensing arrangements.
               </p>
@@ -207,10 +207,10 @@ export function Stewardship() {
               <li>
                 <strong>Email:</strong>{" "}
                 <a
-                  href="mailto:hello@chosenpath.ai"
+                  href="mailto:mail@chosenpath.ai"
                   className="text-primary-600 hover:text-primary-800 underline"
                 >
-                  hello@chosenpath.ai
+                  mail@chosenpath.ai
                 </a>
               </li>
               <li>
