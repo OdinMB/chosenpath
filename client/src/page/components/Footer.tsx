@@ -6,12 +6,15 @@ import {
   useNewsletter,
 } from "resources/newsletter";
 import { DiscordButton, AcademyButton } from "shared/components";
-import { SimpleAnalyticsCredit } from "./SimpleAnalyticsCredit";
+import { countEvent } from "shared/siteStats";
 
 function SupportButton() {
   return (
     <PrimaryButton
-      onClick={() => window.open("https://ko-fi.com/OdinMB", "_blank")}
+      onClick={() => {
+        countEvent("Donate click", { place: "footer button" });
+        window.open("https://ko-fi.com/OdinMB", "_blank");
+      }}
       size="sm"
       variant="primary"
       className="flex items-center"
@@ -120,6 +123,9 @@ export function Footer() {
             </a>
             <a
               href="https://ko-fi.com/OdinMB"
+              onClick={() =>
+                countEvent("Donate click", { place: "footer icon" })
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center hover:text-primary-600"
@@ -174,10 +180,6 @@ export function Footer() {
           >
             Proudly open-source
           </a>
-        </div>
-
-        <div className="mt-2">
-          <SimpleAnalyticsCredit />
         </div>
       </footer>
 

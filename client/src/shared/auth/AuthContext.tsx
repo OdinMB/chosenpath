@@ -3,6 +3,7 @@ import { PublicUser } from "core/types/user.js";
 import { AuthContext } from "./AuthContextDefinition";
 import { authApi } from "./authApi";
 import { useNewsletter } from "resources/newsletter";
+import { countEvent } from "shared/siteStats";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -108,6 +109,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         password,
       });
       console.log("AuthProvider: Registration successful");
+      countEvent("Account created", {});
       if (subscribeToNewsletter) {
         try {
           console.log("AuthProvider: Subscribing to newsletter", { email });

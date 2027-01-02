@@ -1,4 +1,8 @@
+import { countEvent } from "shared/siteStats";
 import { Footer } from "../components/Footer";
+
+const countDonateClick = () =>
+  countEvent("Donate click", { place: "stewardship page" });
 
 export function Stewardship() {
   return (
@@ -106,6 +110,7 @@ export function Stewardship() {
                 Support ongoing development via{" "}
                 <a
                   href="https://ko-fi.com/OdinMB"
+                  onClick={countDonateClick}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary-600 hover:text-primary-800 underline"
@@ -246,6 +251,7 @@ export function Stewardship() {
                 <strong>Support Us:</strong>{" "}
                 <a
                   href="https://ko-fi.com/OdinMB"
+                  onClick={countDonateClick}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary-600 hover:text-primary-800 underline"

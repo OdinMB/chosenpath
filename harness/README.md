@@ -127,7 +127,7 @@ Every product process (the seed and the server) starts as `node --import tsx --i
      - the storage folder (under `--out`);
      - the client's API URL (checked in the built bundle);
      - the site origin the client builds its join links and QR codes from. Checked in the built bundle: the front door's host is there, and the development site's host appears nowhere.
-   - Mail and tracing stay unconfigured, and the client's analytics script is blocked in the browser.
+   - Mail and tracing stay unconfigured, and the client's visitor statistics send nothing: they count only on chosenpath.ai, and the browser would block the request.
    - In every process of the run, `run.mjs` itself included, a TCP connection to any port the harness didn't start, and any unix socket or named pipe, is refused before any name lookup. The run then stops and exits 3.
 3. **Proxy.** `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` point at a closed port on 127.0.0.1. `NO_PROXY=127.0.0.1,localhost` and `NODE_USE_ENV_PROXY=1` are set. Chromium uses the same closed proxy and resolves no names. The browser contexts abort every request and WebSocket that isn't to the front door's port; `logs/blocked-requests.log` lists them.
 4. **Listening.** Every listen, the server's port 3000 included, goes to 127.0.0.1 on a port the system picks.

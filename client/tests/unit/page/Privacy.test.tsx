@@ -19,4 +19,13 @@ describe("Privacy", () => {
       "To write story text and create images, we send your story premise, your choices, and anything you write about yourself to OpenAI (USA). OpenAI processes this data on our behalf under a data processing agreement and doesn't use it for training."
     );
   });
+
+  it("names Pirsch, says it fingerprints, and how not to be counted", () => {
+    const text = accessibleText(renderMarkup(<Privacy />));
+
+    expect(text).toContain("We count visits with Pirsch");
+    expect(text).toContain("This is a form of fingerprinting.");
+    expect(text).toContain('switch on "Do Not Track" in your browser');
+    expect(text).not.toMatch(/Simple Analytics|does not collect personal data/i);
+  });
 });

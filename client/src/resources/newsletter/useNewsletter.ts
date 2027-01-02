@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiClient } from "shared/apiClient";
+import { countEvent } from "shared/siteStats";
 
 export function useNewsletter() {
   const [isNewsletterModalOpen, setIsNewsletterModalOpen] = useState(false);
@@ -7,6 +8,7 @@ export function useNewsletter() {
   const handleSubscribe = async (email: string) => {
     try {
       await apiClient.post("/newsletter/subscribe", { email });
+      countEvent("Newsletter sign-up", {});
     } catch (error) {
       // Re-throw the error - apiClient already handles error responses
       if (error instanceof Error) {

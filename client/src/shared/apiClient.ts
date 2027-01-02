@@ -30,6 +30,7 @@ import {
   StartsLeftResponse,
 } from "core/types/api";
 import { Logger } from "./logger";
+import { countEvent } from "./siteStats";
 import {
   ModerationNotification,
   RateLimitNotification,
@@ -413,7 +414,15 @@ export const storyApi = {
    * Create a new story
    */
   createStory: async (data: CreateStoryRequest): Promise<CreateStoryInfo> => {
-    return apiClient.post<CreateStoryResponse["data"]>("/stories", data);
+    const story = await apiClient.post<CreateStoryResponse["data"]>(
+      "/stories",
+      data
+    );
+    countEvent("Story started", {
+      kind: "own premise",
+      players: data.playerCount,
+    });
+    return story;
   },
 
   /**
@@ -422,10 +431,12 @@ export const storyApi = {
   createStoryFromTemplate: async (
     data: CreateStoryFromTemplateRequest
   ): Promise<CreateStoryInfo> => {
-    return apiClient.post<CreateStoryResponse["data"]>(
+    const story = await apiClient.post<CreateStoryResponse["data"]>(
       "/stories/template",
       data
     );
+    countEvent("Story started", { kind: "World", players: data.playerCount });
+    return story;
   },
 
   /**

@@ -39,6 +39,7 @@ client/src/
 ├── shared/ # Shared utilities and components
 │ ├── components/ # UI components used everywhere
 │ ├── hooks/ # General purpose hooks
+│ ├── siteStats/ # Visitor statistics (Pirsch): the counted actions, and which page addresses may be sent. A new page is counted only once reportedPath.ts names it; the privacy page describes all of it
 │ ├── utils/ # Utility functions
 │ └── ...
 ├── routes.tsx # Application routes

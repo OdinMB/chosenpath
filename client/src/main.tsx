@@ -13,6 +13,10 @@ import { NotificationDisplay } from "./shared/notifications/NotificationDisplay"
 import { SessionProvider } from "./shared/session/SessionProvider";
 import { AuthProvider } from "./shared/auth/AuthContext";
 import { AppInitializer } from "./shared/AppInitializer";
+import { startSiteStats } from "./shared/siteStats";
+
+// Before the router, so that its first navigation is already counted
+startSiteStats();
 
 // Combine all routes
 const router = createBrowserRouter([

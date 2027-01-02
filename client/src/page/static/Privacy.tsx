@@ -15,26 +15,10 @@ export function Privacy() {
           </p>
 
           <p className="mb-4">
-            <b>We do NOT use</b> invasive services like ads, Google Analytics,
-            user tracking, or any other such nonsense. We're so restrained that
-            we don't even need a cookie banner.
+            <b>We do NOT use</b> ads, Google Analytics, advertising cookies, or
+            any other such nonsense. We do count visits, without cookies; how
+            that works is under "Visitor statistics" below.
           </p>
-
-          <div className="mb-4">
-            <p className="mb-2">
-              We use <b>Simple Analytics</b>, a privacy-first analytics service
-              that:
-            </p>
-            <ul className="list-disc list-inside space-y-1 ml-4">
-              <li>Does not track users across websites</li>
-              <li>Does not store cookies</li>
-              <li>Does not collect personal data</li>
-            </ul>
-            <p className="mt-2">
-              This helps us understand basic usage patterns while fully
-              respecting your privacy.
-            </p>
-          </div>
 
           <p className="mb-4">
             To write story text and create images, we send your story premise,
@@ -107,6 +91,54 @@ export function Privacy() {
                 account instead, also only in memory, and the count is dropped
                 when the limit's time window ends (after 24 hours at most).
               </p>
+            </div>
+
+            <div className="p-4 bg-primary-50 rounded-lg">
+              <h3 className="text-md font-montserrat font-bold mb-1">
+                Visitor statistics
+              </h3>
+              <div className="space-y-2 text-sm text-primary-600">
+                <p>
+                  We count visits with <b>Pirsch</b> (Emvi Software GmbH,
+                  Germany), which processes this data on our behalf under a data
+                  processing agreement. When you open a page, your browser tells
+                  Pirsch the page's address and the website you came from. As
+                  with any web request, Pirsch also receives your IP address and
+                  your browser's details. From these it calculates a visitor
+                  number, so that several pages opened on the same day count as
+                  one visitor. This is a form of fingerprinting. Pirsch states
+                  that the calculation changes every day, so that it cannot
+                  recognize you after 24 hours or on another website, that it
+                  does not store your IP address, and that its servers are in
+                  Germany. It keeps your browser's full identification for up to
+                  30 days, apart from the visits, to tell bots from people.
+                </p>
+                <p>
+                  We see totals: pages, referring websites, countries, regions
+                  and cities (worked out from the IP address), languages,
+                  browsers, operating systems and device types. We also count
+                  four actions: starting a story (from a World or your own
+                  premise, and for how many players), creating an account,
+                  signing up for the newsletter, and clicking a donate link. We
+                  never send Pirsch what you type, your story's code or which
+                  World you opened.
+                </p>
+                <p>
+                  We keep these statistics for as long as we use Pirsch. They
+                  set no cookie and store nothing on your device. The legal
+                  basis is our legitimate interest in knowing whether and how
+                  the site is used (Art. 6(1)(f) GDPR). If you don't want to be
+                  counted, switch on "Do Not Track" in your browser, or email us
+                  at{" "}
+                  <a
+                    href="mailto:hello@chosenpath.ai"
+                    className="text-primary-600 hover:text-primary-800 underline"
+                  >
+                    hello@chosenpath.ai
+                  </a>
+                  .
+                </p>
+              </div>
             </div>
 
             <div className="p-4 bg-primary-50 rounded-lg">
